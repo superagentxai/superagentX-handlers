@@ -323,20 +323,29 @@ class JobCustomHandler(BaseHandler):
 
     @staticmethod
     def _build_agent_status(
-        provider_result: dict[str, Any],
+            provider_result: dict[str, Any],
     ) -> dict[str, Any]:
-        """Preserve provider status fields and provide defaults if absent."""
 
-        agent_status = provider_result.get("agentStatus") or {}
+        agent_status = provider_result.get("agentStatus")
 
         if not isinstance(agent_status, dict):
             raise ValueError(
                 "Provider agentStatus must be a dictionary."
             )
 
+        status = agent_status.get("status")
+
+        if not isinstance(status, str) or not status.strip():
+            raise ValueError(
+                "Provider agentStatus.status is required."
+            )
+
         final_status = copy.deepcopy(agent_status)
-        final_status.setdefault("status", "SUCCESS")
-        final_status.setdefault("statusCode", 200)
+
+        if "statusCode" not in final_status:
+            final_status["statusCode"] = (
+                200 if status.upper() == "SUCCESS" else 500
+            )
 
         return final_status
 
@@ -365,9 +374,16 @@ class JobCustomHandler(BaseHandler):
             )
 
         agent_status = self._build_agent_status(provider_result)
-        provider_failed = (
-            str(agent_status.get("status", "")).upper() == "FAILED"
-        )
+        provider_status = str(
+            agent_status.get("status", "")
+        ).upper()
+
+        if provider_status not in ("SUCCESS", "FAILED"):
+            raise ValueError(
+                f"Unsupported provider status: {provider_status}"
+            )
+
+        provider_failed = provider_status == "FAILED"
 
         # Failed provider scans still create a job. There are no usable files
         # in that case, but credentials and status must be forwarded.
@@ -389,8 +405,22 @@ class JobCustomHandler(BaseHandler):
             raise ValueError("jobInfo must be a dictionary.")
 
         cursor = provider_result.get("cursorData")
+
+        # Normalize string representations of null.
+        if isinstance(cursor, str) and cursor.strip().lower() in (
+                "null", "none", ""
+        ):
+            cursor = None
+
+        # Fall back to orchestrator cursor if provider cursor is unavailable.
         if cursor is None:
             cursor = query_job_info.get("cursorData")
+
+        # Normalize orchestrator cursor too.
+        if isinstance(cursor, str) and cursor.strip().lower() in (
+                "null", "none", ""
+        ):
+            cursor = None
 
         if cursor is not None and not isinstance(cursor, dict):
             raise ValueError(
@@ -409,7 +439,11 @@ class JobCustomHandler(BaseHandler):
         )
         cursor_data = self._build_cursor_data(cursor)
 
-        return {
+        job_parameters = {
+            "query": copy.deepcopy(input_data),
+        }
+
+        job_payload = {
             "accountId": input_data.get("accountId"),
             "userId": input_data.get("userId"),
             "locationId": input_data.get("locationId"),
@@ -427,6 +461,21 @@ class JobCustomHandler(BaseHandler):
             },
             "agentStatus": agent_status,
         }
+
+        if provider_failed:
+            job_payload["jobParameters"] = job_parameters
+
+            if "scanMetaData" in provider_result:
+                scan_metadata = provider_result["scanMetaData"]
+
+                if not isinstance(scan_metadata, dict):
+                    raise ValueError(
+                        "Provider scanMetadata must be a dictionary."
+                    )
+
+                job_payload["scanMetaData"] = copy.deepcopy(scan_metadata)
+
+        return job_payload
 
     # ------------------------------------------------------------------
     # CREATE JOB
