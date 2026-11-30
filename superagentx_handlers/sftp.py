@@ -1,7 +1,5 @@
-import asyncio
 import base64
 import errno
-import json
 import logging
 import posixpath
 import socket
@@ -61,6 +59,7 @@ class SFTPHandler(BaseHandler):
         private_key_passphrase: str | None = None,
         remote_directory: str | None = None,
         local_path: str | None = None,
+        known_hosts: str | None = None,
         **kwargs,
     ):
         """
@@ -77,6 +76,7 @@ class SFTPHandler(BaseHandler):
             private_key_passphrase: Optional private-key passphrase.
             remote_directory: Configured remote directory.
             local_path: Local directory used for downloads.
+            known_hosts: Optional path to a custom SSH known_hosts file.
 
         Exactly one authentication method must be supplied:
             private_key OR private_key_path OR password.
@@ -130,6 +130,16 @@ class SFTPHandler(BaseHandler):
                 )
             private_key_path = str(key_path)
 
+        if known_hosts:
+            known_hosts_path = Path(known_hosts).expanduser()
+
+            if not known_hosts_path.is_file():
+                raise ValueError(
+                    f"SSH known_hosts file does not exist: {known_hosts}"
+                )
+
+            known_hosts = str(known_hosts_path)
+
         self.config = {
             "protocol": protocol.lower(),
             "host": host.strip(),
@@ -144,6 +154,7 @@ class SFTPHandler(BaseHandler):
             ),
             "remote_directory": remote_directory,
             "local_path": local_path,
+            "known_hosts": known_hosts,
         }
 
     # ---------------------------------------------------------
@@ -176,6 +187,9 @@ class SFTPHandler(BaseHandler):
 
         if self.config["password"]:
             credentials["password"] = self.config["password"]
+
+        if self.config["known_hosts"]:
+            credentials["knownHosts"] = self.config["known_hosts"]
 
         if self.config["private_key_passphrase"]:
             credentials["privateKeyPassphrase"] = (
@@ -252,6 +266,9 @@ class SFTPHandler(BaseHandler):
             "connect_timeout": self.CONNECTION_TIMEOUT,
             # AsyncSSH verifies the server against the user's known_hosts by default.
         }
+
+        if self.config["known_hosts"]:
+            connection_options["known_hosts"] = self.config["known_hosts"]
 
         if self.config["authentication_type"] == "private_key":
             connection_options["client_keys"] = [self._load_private_key()]
