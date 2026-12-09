@@ -1,5 +1,7 @@
+import asyncio
 import base64
 import errno
+import json
 import logging
 import posixpath
 import socket
@@ -749,11 +751,11 @@ class SFTPHandler(BaseHandler):
 
         response["agentStatus"] = {
             "status": status,
-            "statusCode": status_code,
+            "statusCode": 403 if status == "FAILED" else status_code,
             "reason": reason,
         }
 
-        # Return the complete response for successful scans.
+        # Preserve the successful response structure, including credentials.
         if status == "SUCCESS":
             response.update({
                 "credentials": self._get_connection_credentials(),
@@ -764,8 +766,8 @@ class SFTPHandler(BaseHandler):
                 "cursorData": cursor_data,
             })
 
-        # Return the complete failure response only for 403.
-        elif status == "FAILED" and status_code == 403:
+        # Every failure includes credentials and scan metadata.
+        elif status == "FAILED":
             response.update({
                 "credentials": self._get_connection_credentials(),
                 "total_files_scanned": total_files_scanned,
@@ -776,7 +778,6 @@ class SFTPHandler(BaseHandler):
                 "scanMetaData": scan_metadata,
             })
 
-        # All other failures return only provider and agentStatus.
         return response
 
 
