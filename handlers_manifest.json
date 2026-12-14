@@ -2395,6 +2395,67 @@
     ]
   },
   {
+    "module": "superagentx_handlers.ecommerce.shopify",
+    "className": "ShopifyHandler",
+    "srcPath": "superagentx_handlers.ecommerce.shopify",
+    "constructorArgs": [
+      "shop_domain",
+      "access_token",
+      "api_version"
+    ],
+    "tools": [
+      {
+        "name": "cancel_order",
+        "params": [
+          "order_id",
+          "reason",
+          "restock",
+          "notify_customer"
+        ]
+      },
+      {
+        "name": "find_orders_by_customer",
+        "params": [
+          "email",
+          "limit",
+          "status"
+        ]
+      },
+      {
+        "name": "get_order",
+        "params": [
+          "order_id"
+        ]
+      },
+      {
+        "name": "get_product",
+        "params": [
+          "product_id"
+        ]
+      },
+      {
+        "name": "search_products",
+        "params": [
+          "query",
+          "limit"
+        ]
+      },
+      {
+        "name": "track_shipment",
+        "params": [
+          "order_id"
+        ]
+      },
+      {
+        "name": "update_shipping_address",
+        "params": [
+          "order_id",
+          "address"
+        ]
+      }
+    ]
+  },
+  {
     "module": "superagentx_handlers.ecommerce.walmart",
     "className": "WalmartHandler",
     "srcPath": "superagentx_handlers.ecommerce.walmart",
@@ -3044,6 +3105,15 @@
         ]
       },
       {
+        "name": "list_free_slots",
+        "params": [
+          "start",
+          "end",
+          "duration_minutes",
+          "calendar_id"
+        ]
+      },
+      {
         "name": "list_meetings",
         "params": [
           "max_results",
@@ -3460,6 +3530,63 @@
         "params": [
           "pdf_path",
           "model_name"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.payments.stripe_handler",
+    "className": "StripeHandler",
+    "srcPath": "superagentx_handlers.payments",
+    "constructorArgs": [
+      "api_key",
+      "api_base_url"
+    ],
+    "tools": [
+      {
+        "name": "change_subscription",
+        "params": [
+          "subscription_id",
+          "price_id",
+          "proration_behavior"
+        ]
+      },
+      {
+        "name": "create_refund",
+        "params": [
+          "payment_intent_id",
+          "amount",
+          "reason",
+          "idempotency_key"
+        ]
+      },
+      {
+        "name": "get_invoice",
+        "params": [
+          "invoice_id"
+        ]
+      },
+      {
+        "name": "get_subscription",
+        "params": [
+          "subscription_id",
+          "customer_id"
+        ]
+      },
+      {
+        "name": "list_invoices",
+        "params": [
+          "customer_id",
+          "limit",
+          "status"
+        ]
+      },
+      {
+        "name": "pause_subscription",
+        "params": [
+          "subscription_id",
+          "behavior",
+          "resumes_at"
         ]
       }
     ]
@@ -3966,6 +4093,21 @@
       "base_url"
     ],
     "tools": [
+      {
+        "name": "add_ticket_comment",
+        "params": [
+          "ticket_id",
+          "content",
+          "is_public"
+        ]
+      },
+      {
+        "name": "assign_ticket",
+        "params": [
+          "ticket_id",
+          "assignee_id"
+        ]
+      },
       {
         "name": "change_process_stage",
         "params": [
