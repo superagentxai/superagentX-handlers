@@ -78,3 +78,14 @@ class TestFinanceHandler:
         assert any("Total for `amount`" in m for m in messages)
         assert any("Duplicate invoice_number `INV-2`" in m for m in messages)
         assert any("Rule failed: amount <= 10000" in m for m in messages)
+
+
+def test_registry_empty_attributes_fall_back_to_env(monkeypatch):
+    # Registry agent configs pass "" for every unset attribute; those must mean "use the environment".
+    monkeypatch.setenv("FINANCE_SOURCE_TYPE", "csv")
+    monkeypatch.setenv("FINANCE_SOURCE_PATH", "/tmp/ledger.csv")
+    monkeypatch.setenv("FINANCE_APPROVAL_THRESHOLD", "1000")
+    handler = FinanceHandler(source_type="", connection="", approval_threshold="")
+    assert handler.source_type == "csv"
+    assert handler.connection == {"path": "/tmp/ledger.csv"}
+    assert handler.approval_threshold == 1000.0

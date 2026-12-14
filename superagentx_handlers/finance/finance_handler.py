@@ -2,6 +2,7 @@ import csv
 import io
 import logging
 import operator
+import json
 import os
 import re
 import tempfile
@@ -153,10 +154,13 @@ class FinanceHandler(BaseHandler):
             raise FinanceSourceError(
                 f"Invalid source_type `{self.source_type}`; expected one of {', '.join(SOURCE_TYPES)}"
             )
-        self.connection = dict(connection) if connection is not None else self._connection_from_env()
-        if approval_threshold is None and os.getenv("FINANCE_APPROVAL_THRESHOLD"):
-            approval_threshold = float(os.environ["FINANCE_APPROVAL_THRESHOLD"])
-        self.approval_threshold = approval_threshold
+        # Agent configs carry empty strings for unset values (definitions never hold secrets): treat "" as unset.
+        if isinstance(connection, str):
+            connection = json.loads(connection) if connection.strip() else None
+        self.connection = dict(connection) if connection else self._connection_from_env()
+        if approval_threshold in (None, "") and os.getenv("FINANCE_APPROVAL_THRESHOLD"):
+            approval_threshold = os.environ["FINANCE_APPROVAL_THRESHOLD"]
+        self.approval_threshold = float(approval_threshold) if approval_threshold not in (None, "") else None
         self.amount_field = amount_field
         self._reader = None
 
