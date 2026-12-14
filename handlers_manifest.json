@@ -1,0 +1,4031 @@
+[
+  {
+    "module": "superagentx.handler.ai",
+    "className": "AIHandler",
+    "srcPath": "superagentx.handler.ai",
+    "constructorArgs": [
+      "llm",
+      "role",
+      "story_content"
+    ],
+    "tools": [
+      {
+        "name": "text_creation",
+        "params": [
+          "instruction"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.asana_handler",
+    "className": "AsanaHandler",
+    "srcPath": "superagentx_handlers.asana_handler",
+    "constructorArgs": [
+      "token"
+    ],
+    "tools": [
+      {
+        "name": "create_task",
+        "params": [
+          "name",
+          "workspace_id",
+          "project_id",
+          "assignee_id",
+          "due_on"
+        ]
+      },
+      {
+        "name": "delete_task",
+        "params": [
+          "task_id"
+        ]
+      },
+      {
+        "name": "get_dependencies_for_task",
+        "params": [
+          "task_id"
+        ]
+      },
+      {
+        "name": "get_dependents_for_task",
+        "params": [
+          "task_id"
+        ]
+      },
+      {
+        "name": "get_portfolios",
+        "params": []
+      },
+      {
+        "name": "get_projects",
+        "params": []
+      },
+      {
+        "name": "get_users",
+        "params": []
+      },
+      {
+        "name": "get_workspaces",
+        "params": []
+      },
+      {
+        "name": "update_task",
+        "params": [
+          "task_id",
+          "name",
+          "completed",
+          "assignee_id",
+          "due_on"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.atlassian.confluence",
+    "className": "ConfluenceHandler",
+    "srcPath": "superagentx_handlers.atlassian.confluence",
+    "constructorArgs": [
+      "email",
+      "token",
+      "organization"
+    ],
+    "tools": [
+      {
+        "name": "get_all_spaces",
+        "params": [
+          "start",
+          "limit"
+        ]
+      },
+      {
+        "name": "get_blog_posts",
+        "params": []
+      },
+      {
+        "name": "get_child_pages",
+        "params": [
+          "page_id"
+        ]
+      },
+      {
+        "name": "get_group_members",
+        "params": [
+          "group_name"
+        ]
+      },
+      {
+        "name": "get_groups",
+        "params": []
+      },
+      {
+        "name": "get_organisations",
+        "params": []
+      },
+      {
+        "name": "get_page_attachments",
+        "params": [
+          "page_id"
+        ]
+      },
+      {
+        "name": "get_page_labels",
+        "params": [
+          "page_id"
+        ]
+      },
+      {
+        "name": "get_page_properties",
+        "params": [
+          "page_id"
+        ]
+      },
+      {
+        "name": "get_pages",
+        "params": []
+      },
+      {
+        "name": "get_pages_spaces",
+        "params": [
+          "space_key",
+          "start",
+          "limit"
+        ]
+      },
+      {
+        "name": "get_space_permissions",
+        "params": [
+          "space_key"
+        ]
+      },
+      {
+        "name": "get_spaces",
+        "params": []
+      },
+      {
+        "name": "get_user_organisation",
+        "params": []
+      },
+      {
+        "name": "last_updated_pages",
+        "params": [
+          "space_key",
+          "title",
+          "start",
+          "limit"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.atlassian.jira",
+    "className": "JiraHandler",
+    "srcPath": "superagentx_handlers.atlassian.jira",
+    "constructorArgs": [
+      "email",
+      "token",
+      "organization"
+    ],
+    "tools": [
+      {
+        "name": "active_sprint_filter_issues_by_status",
+        "params": [
+          "filter_by",
+          "board_id",
+          "start",
+          "end"
+        ]
+      },
+      {
+        "name": "active_sprint_get_all_issues",
+        "params": [
+          "board_id",
+          "start",
+          "end"
+        ]
+      },
+      {
+        "name": "active_sprint_issues_by_assignee",
+        "params": [
+          "assignee_name",
+          "board_id",
+          "start",
+          "end"
+        ]
+      },
+      {
+        "name": "add_comment_for_issue",
+        "params": [
+          "issue_key",
+          "comments"
+        ]
+      },
+      {
+        "name": "add_issue_to_sprint",
+        "params": [
+          "board_id",
+          "issue_key"
+        ]
+      },
+      {
+        "name": "create_sprint",
+        "params": [
+          "name",
+          "board_id",
+          "start_date",
+          "end_date",
+          "description"
+        ]
+      },
+      {
+        "name": "get_active_sprint",
+        "params": [
+          "board_id",
+          "start",
+          "end",
+          "state"
+        ]
+      },
+      {
+        "name": "get_all_tickets",
+        "params": [
+          "start",
+          "end"
+        ]
+      },
+      {
+        "name": "get_issue",
+        "params": [
+          "issue_id"
+        ]
+      },
+      {
+        "name": "get_list_projects",
+        "params": []
+      },
+      {
+        "name": "get_workflow_details",
+        "params": [
+          "start",
+          "end"
+        ]
+      },
+      {
+        "name": "list_all_tickets",
+        "params": [
+          "start",
+          "end"
+        ]
+      },
+      {
+        "name": "move_to_backlog",
+        "params": [
+          "issue_key"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.aws.api_gateway",
+    "className": "AWSAPIGatewayHandler",
+    "srcPath": "superagentx_handlers.aws.api_gateway",
+    "constructorArgs": [
+      "aws_access_key_id",
+      "aws_secret_access_key",
+      "region_name"
+    ],
+    "tools": [
+      {
+        "name": "get_all_api_gateways_info",
+        "params": []
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.aws.cloudfront",
+    "className": "AWSCloudFrontHandler",
+    "srcPath": "superagentx_handlers.aws.cloudfront",
+    "constructorArgs": [
+      "aws_access_key_id",
+      "aws_secret_access_key",
+      "region_name"
+    ],
+    "tools": [
+      {
+        "name": "create_invalidation",
+        "params": [
+          "paths",
+          "distribution_id"
+        ]
+      },
+      {
+        "name": "list_access_control_configs",
+        "params": []
+      },
+      {
+        "name": "list_cache_behaviors",
+        "params": []
+      },
+      {
+        "name": "list_certificates",
+        "params": []
+      },
+      {
+        "name": "list_distributions",
+        "params": []
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.aws.cloudwatch",
+    "className": "AWSCloudWatchHandler",
+    "srcPath": "superagentx_handlers.aws.cloudwatch",
+    "constructorArgs": [
+      "aws_access_key_id",
+      "aws_secret_access_key",
+      "region_name"
+    ],
+    "tools": [
+      {
+        "name": "get_cloudwatch_data",
+        "params": []
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.aws.cognito",
+    "className": "AWSCognitoHandler",
+    "srcPath": "superagentx_handlers.aws.cognito",
+    "constructorArgs": [
+      "aws_access_key_id",
+      "aws_secret_access_key",
+      "region_name",
+      "aws_role_arn",
+      "role_session_name",
+      "external_id"
+    ],
+    "tools": [
+      {
+        "name": "add_custom_attributes",
+        "params": [
+          "user_pool_id",
+          "custom_attributes"
+        ]
+      },
+      {
+        "name": "admin_add_user_to_group",
+        "params": [
+          "user_pool_id",
+          "username",
+          "group_name"
+        ]
+      },
+      {
+        "name": "admin_confirm_sign_up",
+        "params": [
+          "user_pool_id",
+          "username"
+        ]
+      },
+      {
+        "name": "admin_create_user",
+        "params": [
+          "user_pool_id",
+          "username",
+          "temporary_password",
+          "user_attributes"
+        ]
+      },
+      {
+        "name": "admin_delete_user",
+        "params": [
+          "user_pool_id",
+          "username"
+        ]
+      },
+      {
+        "name": "admin_delete_user_attributes",
+        "params": [
+          "user_pool_id",
+          "username",
+          "attributes"
+        ]
+      },
+      {
+        "name": "admin_disable_provider_for_user",
+        "params": [
+          "user_pool_id",
+          "provider_name",
+          "provider_user_id"
+        ]
+      },
+      {
+        "name": "admin_disable_user",
+        "params": [
+          "user_pool_id",
+          "username"
+        ]
+      },
+      {
+        "name": "admin_enable_user",
+        "params": [
+          "user_pool_id",
+          "username"
+        ]
+      },
+      {
+        "name": "admin_forget_device",
+        "params": [
+          "user_pool_id",
+          "username",
+          "device_key"
+        ]
+      },
+      {
+        "name": "admin_get_device",
+        "params": [
+          "user_pool_id",
+          "username",
+          "device_key"
+        ]
+      },
+      {
+        "name": "admin_get_user",
+        "params": [
+          "user_pool_id",
+          "username"
+        ]
+      },
+      {
+        "name": "admin_initiate_auth",
+        "params": [
+          "user_pool_id",
+          "client_id",
+          "auth_flow",
+          "auth_parameters"
+        ]
+      },
+      {
+        "name": "admin_link_provider_for_user",
+        "params": [
+          "user_pool_id",
+          "destination",
+          "source"
+        ]
+      },
+      {
+        "name": "admin_list_devices",
+        "params": [
+          "user_pool_id",
+          "username",
+          "limit"
+        ]
+      },
+      {
+        "name": "admin_list_groups_for_user",
+        "params": [
+          "user_pool_id",
+          "username"
+        ]
+      },
+      {
+        "name": "admin_list_user_auth_events",
+        "params": [
+          "user_pool_id",
+          "username",
+          "max_results"
+        ]
+      },
+      {
+        "name": "admin_remove_user_from_group",
+        "params": [
+          "user_pool_id",
+          "username",
+          "group_name"
+        ]
+      },
+      {
+        "name": "admin_reset_user_password",
+        "params": [
+          "user_pool_id",
+          "username"
+        ]
+      },
+      {
+        "name": "admin_respond_to_auth_challenge",
+        "params": [
+          "user_pool_id",
+          "client_id",
+          "challenge_name",
+          "challenge_responses",
+          "session"
+        ]
+      },
+      {
+        "name": "admin_set_user_mfa_preference",
+        "params": [
+          "user_pool_id",
+          "username",
+          "sms_mfa",
+          "software_token_mfa"
+        ]
+      },
+      {
+        "name": "admin_set_user_password",
+        "params": [
+          "user_pool_id",
+          "username",
+          "password",
+          "permanent"
+        ]
+      },
+      {
+        "name": "admin_set_user_settings",
+        "params": [
+          "user_pool_id",
+          "username",
+          "mfa_options"
+        ]
+      },
+      {
+        "name": "admin_update_auth_event_feedback",
+        "params": [
+          "user_pool_id",
+          "username",
+          "event_id",
+          "feedback_value"
+        ]
+      },
+      {
+        "name": "admin_update_device_status",
+        "params": [
+          "user_pool_id",
+          "username",
+          "device_key",
+          "device_remembered_status"
+        ]
+      },
+      {
+        "name": "admin_update_user_attributes",
+        "params": [
+          "user_pool_id",
+          "username",
+          "attributes"
+        ]
+      },
+      {
+        "name": "admin_user_global_sign_out",
+        "params": [
+          "user_pool_id",
+          "username"
+        ]
+      },
+      {
+        "name": "associate_software_token",
+        "params": [
+          "access_token",
+          "session"
+        ]
+      },
+      {
+        "name": "can_paginate",
+        "params": [
+          "operation_name"
+        ]
+      },
+      {
+        "name": "change_password",
+        "params": [
+          "previous_password",
+          "proposed_password",
+          "access_token"
+        ]
+      },
+      {
+        "name": "close",
+        "params": []
+      },
+      {
+        "name": "complete_web_authn_registration",
+        "params": [
+          "access_token",
+          "credential"
+        ]
+      },
+      {
+        "name": "confirm_device",
+        "params": [
+          "access_token",
+          "device_key",
+          "device_secret_verifier_config",
+          "device_name"
+        ]
+      },
+      {
+        "name": "confirm_forgot_password",
+        "params": [
+          "client_id",
+          "username",
+          "confirmation_code",
+          "password",
+          "secret_hash",
+          "session"
+        ]
+      },
+      {
+        "name": "confirm_sign_up",
+        "params": [
+          "client_id",
+          "username",
+          "confirmation_code",
+          "secret_hash",
+          "force_alias_creation"
+        ]
+      },
+      {
+        "name": "create_group",
+        "params": [
+          "group_name",
+          "user_pool_id",
+          "description",
+          "role_arn",
+          "precedence"
+        ]
+      },
+      {
+        "name": "create_identity_provider",
+        "params": [
+          "user_pool_id",
+          "provider_name",
+          "provider_type",
+          "provider_details",
+          "attribute_mapping",
+          "idp_identifiers"
+        ]
+      },
+      {
+        "name": "create_managed_login_branding",
+        "params": [
+          "user_pool_id",
+          "branding_content"
+        ]
+      },
+      {
+        "name": "create_resource_server",
+        "params": [
+          "user_pool_id",
+          "identifier",
+          "name",
+          "scopes"
+        ]
+      },
+      {
+        "name": "create_terms",
+        "params": [
+          "user_pool_id",
+          "terms"
+        ]
+      },
+      {
+        "name": "create_user_import_job",
+        "params": [
+          "job_name",
+          "user_pool_id",
+          "cloudwatch_arn",
+          "role_arn"
+        ]
+      },
+      {
+        "name": "create_user_pool",
+        "params": [
+          "pool_name",
+          "policies",
+          "schema"
+        ]
+      },
+      {
+        "name": "create_user_pool_client",
+        "params": [
+          "user_pool_id",
+          "client_name",
+          "generate_secret",
+          "explicit_auth_flows"
+        ]
+      },
+      {
+        "name": "create_user_pool_domain",
+        "params": [
+          "user_pool_id",
+          "domain",
+          "custom_domain_config"
+        ]
+      },
+      {
+        "name": "delete_group",
+        "params": [
+          "group_name",
+          "user_pool_id"
+        ]
+      },
+      {
+        "name": "delete_identity_provider",
+        "params": [
+          "user_pool_id",
+          "provider_name"
+        ]
+      },
+      {
+        "name": "delete_managed_login_branding",
+        "params": [
+          "user_pool_id"
+        ]
+      },
+      {
+        "name": "delete_resource_server",
+        "params": [
+          "user_pool_id",
+          "identifier"
+        ]
+      },
+      {
+        "name": "delete_terms",
+        "params": [
+          "user_pool_id",
+          "terms_name"
+        ]
+      },
+      {
+        "name": "delete_user",
+        "params": [
+          "access_token"
+        ]
+      },
+      {
+        "name": "delete_user_attributes",
+        "params": [
+          "access_token",
+          "attributes"
+        ]
+      },
+      {
+        "name": "delete_user_pool",
+        "params": [
+          "user_pool_id"
+        ]
+      },
+      {
+        "name": "delete_user_pool_client",
+        "params": [
+          "user_pool_id",
+          "client_id"
+        ]
+      },
+      {
+        "name": "delete_user_pool_domain",
+        "params": [
+          "user_pool_id",
+          "domain"
+        ]
+      },
+      {
+        "name": "delete_web_authn_credential",
+        "params": [
+          "access_token",
+          "credential_id"
+        ]
+      },
+      {
+        "name": "describe_identity_provider",
+        "params": [
+          "user_pool_id",
+          "provider_name"
+        ]
+      },
+      {
+        "name": "describe_managed_login_branding",
+        "params": [
+          "user_pool_id"
+        ]
+      },
+      {
+        "name": "describe_managed_login_branding_by_client",
+        "params": [
+          "user_pool_id",
+          "client_id"
+        ]
+      },
+      {
+        "name": "describe_resource_server",
+        "params": [
+          "user_pool_id",
+          "identifier"
+        ]
+      },
+      {
+        "name": "describe_risk_configuration",
+        "params": [
+          "user_pool_id",
+          "client_id"
+        ]
+      },
+      {
+        "name": "describe_terms",
+        "params": [
+          "user_pool_id",
+          "terms_name"
+        ]
+      },
+      {
+        "name": "describe_user_import_job",
+        "params": [
+          "user_pool_id",
+          "job_id"
+        ]
+      },
+      {
+        "name": "describe_user_pool",
+        "params": [
+          "user_pool_id"
+        ]
+      },
+      {
+        "name": "describe_user_pool_client",
+        "params": [
+          "user_pool_id",
+          "client_id"
+        ]
+      },
+      {
+        "name": "describe_user_pool_domain",
+        "params": [
+          "domain"
+        ]
+      },
+      {
+        "name": "forget_device",
+        "params": [
+          "access_token",
+          "device_key"
+        ]
+      },
+      {
+        "name": "forgot_password",
+        "params": [
+          "client_id",
+          "username",
+          "secret_hash"
+        ]
+      },
+      {
+        "name": "get_csv_header",
+        "params": [
+          "user_pool_id"
+        ]
+      },
+      {
+        "name": "get_device",
+        "params": [
+          "access_token",
+          "device_key"
+        ]
+      },
+      {
+        "name": "get_group",
+        "params": [
+          "group_name",
+          "user_pool_id"
+        ]
+      },
+      {
+        "name": "get_identity_provider_by_identifier",
+        "params": [
+          "user_pool_id",
+          "provider_name"
+        ]
+      },
+      {
+        "name": "get_log_delivery_configuration",
+        "params": [
+          "user_pool_id"
+        ]
+      },
+      {
+        "name": "get_paginator",
+        "params": [
+          "operation_name"
+        ]
+      },
+      {
+        "name": "get_signing_certificate",
+        "params": [
+          "user_pool_id"
+        ]
+      },
+      {
+        "name": "get_tokens_from_refresh_token",
+        "params": [
+          "client_id",
+          "refresh_token",
+          "secret_hash"
+        ]
+      },
+      {
+        "name": "get_ui_customization",
+        "params": [
+          "user_pool_id",
+          "client_id"
+        ]
+      },
+      {
+        "name": "get_user",
+        "params": [
+          "access_token"
+        ]
+      },
+      {
+        "name": "get_user_attribute_verification_code",
+        "params": [
+          "access_token",
+          "attribute_name",
+          "client_metadata"
+        ]
+      },
+      {
+        "name": "get_user_auth_factors",
+        "params": [
+          "access_token"
+        ]
+      },
+      {
+        "name": "get_user_pool_mfa_config",
+        "params": [
+          "user_pool_id"
+        ]
+      },
+      {
+        "name": "get_waiter",
+        "params": [
+          "waiter_name"
+        ]
+      },
+      {
+        "name": "global_sign_out",
+        "params": [
+          "access_token"
+        ]
+      },
+      {
+        "name": "initiate_auth",
+        "params": [
+          "client_id",
+          "auth_flow",
+          "auth_parameters",
+          "client_metadata"
+        ]
+      },
+      {
+        "name": "list_devices",
+        "params": [
+          "access_token",
+          "limit"
+        ]
+      },
+      {
+        "name": "list_groups",
+        "params": [
+          "user_pool_id",
+          "limit"
+        ]
+      },
+      {
+        "name": "list_identity_providers",
+        "params": [
+          "user_pool_id",
+          "max_results"
+        ]
+      },
+      {
+        "name": "list_resource_servers",
+        "params": [
+          "user_pool_id",
+          "max_results"
+        ]
+      },
+      {
+        "name": "list_tags_for_resource",
+        "params": [
+          "resource_arn"
+        ]
+      },
+      {
+        "name": "list_terms",
+        "params": [
+          "user_pool_id",
+          "max_results"
+        ]
+      },
+      {
+        "name": "list_user_import_jobs",
+        "params": [
+          "user_pool_id",
+          "max_results"
+        ]
+      },
+      {
+        "name": "list_user_pool_clients",
+        "params": [
+          "user_pool_id",
+          "max_results"
+        ]
+      },
+      {
+        "name": "list_user_pools",
+        "params": [
+          "max_results"
+        ]
+      },
+      {
+        "name": "list_users",
+        "params": [
+          "user_pool_id",
+          "limit"
+        ]
+      },
+      {
+        "name": "list_users_in_group",
+        "params": [
+          "user_pool_id",
+          "group_name",
+          "limit"
+        ]
+      },
+      {
+        "name": "list_web_authn_credentials",
+        "params": [
+          "access_token"
+        ]
+      },
+      {
+        "name": "resend_confirmation_code",
+        "params": [
+          "client_id",
+          "username",
+          "secret_hash"
+        ]
+      },
+      {
+        "name": "respond_to_auth_challenge",
+        "params": [
+          "client_id",
+          "challenge_name",
+          "challenge_responses",
+          "session"
+        ]
+      },
+      {
+        "name": "revoke_token",
+        "params": [
+          "token",
+          "client_id",
+          "client_secret"
+        ]
+      },
+      {
+        "name": "set_log_delivery_configuration",
+        "params": [
+          "user_pool_id",
+          "log_config"
+        ]
+      },
+      {
+        "name": "set_risk_configuration",
+        "params": [
+          "user_pool_id",
+          "risk_config",
+          "client_id"
+        ]
+      },
+      {
+        "name": "set_ui_customization",
+        "params": [
+          "user_pool_id",
+          "ui_config",
+          "client_id"
+        ]
+      },
+      {
+        "name": "set_user_mfa_preference",
+        "params": [
+          "access_token",
+          "sms_mfa",
+          "software_mfa"
+        ]
+      },
+      {
+        "name": "set_user_pool_mfa_config",
+        "params": [
+          "user_pool_id",
+          "mfa_config"
+        ]
+      },
+      {
+        "name": "set_user_settings",
+        "params": [
+          "access_token",
+          "mfa_options"
+        ]
+      },
+      {
+        "name": "sign_up",
+        "params": [
+          "client_id",
+          "username",
+          "password",
+          "user_attributes",
+          "validation_data",
+          "secret_hash"
+        ]
+      },
+      {
+        "name": "start_user_import_job",
+        "params": [
+          "user_pool_id",
+          "job_id"
+        ]
+      },
+      {
+        "name": "start_web_authn_registration",
+        "params": [
+          "access_token"
+        ]
+      },
+      {
+        "name": "stop_user_import_job",
+        "params": [
+          "user_pool_id",
+          "job_id"
+        ]
+      },
+      {
+        "name": "tag_resource",
+        "params": [
+          "resource_arn",
+          "tags"
+        ]
+      },
+      {
+        "name": "untag_resource",
+        "params": [
+          "resource_arn",
+          "tag_keys"
+        ]
+      },
+      {
+        "name": "update_auth_event_feedback",
+        "params": [
+          "user_pool_id",
+          "username",
+          "event_id",
+          "feedback_value"
+        ]
+      },
+      {
+        "name": "update_device_status",
+        "params": [
+          "access_token",
+          "device_key",
+          "device_remembered_status"
+        ]
+      },
+      {
+        "name": "update_group",
+        "params": [
+          "group_name",
+          "user_pool_id",
+          "description",
+          "role_arn",
+          "precedence"
+        ]
+      },
+      {
+        "name": "update_identity_provider",
+        "params": [
+          "user_pool_id",
+          "provider_name",
+          "provider_details"
+        ]
+      },
+      {
+        "name": "update_managed_login_branding",
+        "params": [
+          "client_id",
+          "image_url"
+        ]
+      },
+      {
+        "name": "update_resource_server",
+        "params": [
+          "user_pool_id",
+          "identifier",
+          "name",
+          "scopes"
+        ]
+      },
+      {
+        "name": "update_terms",
+        "params": [
+          "user_pool_id",
+          "terms_id",
+          "content"
+        ]
+      },
+      {
+        "name": "update_user_attributes",
+        "params": [
+          "user_pool_id",
+          "username",
+          "user_attributes"
+        ]
+      },
+      {
+        "name": "update_user_pool",
+        "params": [
+          "user_pool_id",
+          "policies",
+          "lambda_config"
+        ]
+      },
+      {
+        "name": "update_user_pool_client",
+        "params": [
+          "user_pool_id",
+          "client_id",
+          "client_name",
+          "explicit_auth_flows"
+        ]
+      },
+      {
+        "name": "update_user_pool_domain",
+        "params": [
+          "domain",
+          "user_pool_id",
+          "custom_domain_config"
+        ]
+      },
+      {
+        "name": "verify_software_token",
+        "params": [
+          "access_token",
+          "user_code",
+          "friendly_device_name"
+        ]
+      },
+      {
+        "name": "verify_user_attribute",
+        "params": [
+          "access_token",
+          "attribute_name",
+          "code"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.aws.ec2",
+    "className": "AWSEC2Handler",
+    "srcPath": "superagentx_handlers.aws.ec2",
+    "constructorArgs": [
+      "aws_access_key_id",
+      "aws_secret_access_key",
+      "region_name"
+    ],
+    "tools": [
+      {
+        "name": "collect_all_ec2",
+        "params": []
+      },
+      {
+        "name": "get_amis",
+        "params": []
+      },
+      {
+        "name": "get_instances",
+        "params": []
+      },
+      {
+        "name": "get_key_pairs",
+        "params": []
+      },
+      {
+        "name": "get_network_interfaces",
+        "params": []
+      },
+      {
+        "name": "get_security_groups",
+        "params": [
+          "group_ids",
+          "group_names"
+        ]
+      },
+      {
+        "name": "get_snapshots",
+        "params": []
+      },
+      {
+        "name": "get_volumes",
+        "params": []
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.aws.ecs",
+    "className": "AWSECSHandler",
+    "srcPath": "superagentx_handlers.aws.ecs",
+    "constructorArgs": [
+      "aws_access_key_id",
+      "aws_secret_access_key",
+      "region_name"
+    ],
+    "tools": [
+      {
+        "name": "get_all_ecs_data",
+        "params": []
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.aws.elasticache",
+    "className": "AWSElasticCacheHandler",
+    "srcPath": "superagentx_handlers.aws.elasticache",
+    "constructorArgs": [
+      "aws_access_key_id",
+      "aws_secret_access_key",
+      "region_name"
+    ],
+    "tools": [
+      {
+        "name": "get_elastic_cache_details",
+        "params": []
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.aws.elb",
+    "className": "AWSElasticLoadBalancerHandler",
+    "srcPath": "superagentx_handlers.aws.elb",
+    "constructorArgs": [
+      "aws_access_key_id",
+      "aws_secret_access_key",
+      "region_name"
+    ],
+    "tools": [
+      {
+        "name": "get_elb_details",
+        "params": []
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.aws.iam",
+    "className": "AWSIAMHandler",
+    "srcPath": "superagentx_handlers.aws.iam",
+    "constructorArgs": [
+      "aws_access_key_id",
+      "aws_secret_access_key",
+      "region_name"
+    ],
+    "tools": [
+      {
+        "name": "collect_all_iam",
+        "params": []
+      },
+      {
+        "name": "get_account_authorization_details",
+        "params": [
+          "filter_type"
+        ]
+      },
+      {
+        "name": "get_account_password_policy",
+        "params": []
+      },
+      {
+        "name": "get_account_summary",
+        "params": []
+      },
+      {
+        "name": "get_credential_report",
+        "params": []
+      },
+      {
+        "name": "list_account_aliases",
+        "params": []
+      },
+      {
+        "name": "list_iam_groups_with_details",
+        "params": []
+      },
+      {
+        "name": "list_iam_managed_policies_with_documents",
+        "params": [
+          "scope"
+        ]
+      },
+      {
+        "name": "list_iam_roles_with_details",
+        "params": []
+      },
+      {
+        "name": "list_iam_users_with_details",
+        "params": []
+      },
+      {
+        "name": "list_mfa_enabled_users",
+        "params": []
+      },
+      {
+        "name": "list_organization_accounts",
+        "params": []
+      },
+      {
+        "name": "list_virtual_mfa_devices",
+        "params": [
+          "assignment_status"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.aws.rds",
+    "className": "AWSRDSHandler",
+    "srcPath": "superagentx_handlers.aws.rds",
+    "constructorArgs": [
+      "aws_access_key_id",
+      "aws_secret_access_key",
+      "region_name"
+    ],
+    "tools": [
+      {
+        "name": "get_rds_association_details",
+        "params": []
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.aws.s3",
+    "className": "AWSS3Handler",
+    "srcPath": "superagentx_handlers.aws.s3",
+    "constructorArgs": [
+      "aws_access_key_id",
+      "aws_secret_access_key",
+      "region_name"
+    ],
+    "tools": [
+      {
+        "name": "download_file",
+        "params": [
+          "object_name",
+          "bucket_name",
+          "file_name"
+        ]
+      },
+      {
+        "name": "get_all_buckets_info",
+        "params": []
+      },
+      {
+        "name": "get_bucket",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_accelerate_config",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_acl",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_analytics_config",
+        "params": [
+          "bucket_name",
+          "analytics_config_id"
+        ]
+      },
+      {
+        "name": "get_bucket_cors",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_encryption",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_intelligent_tiering_config",
+        "params": [
+          "bucket_name",
+          "intelli_tier_config_id"
+        ]
+      },
+      {
+        "name": "get_bucket_inventory_config",
+        "params": [
+          "bucket_name",
+          "inventory_config_id"
+        ]
+      },
+      {
+        "name": "get_bucket_lifecycle_config",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_location",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_logging",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_metadata_table_config",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_metrics_config",
+        "params": [
+          "bucket_name",
+          "metrics_config_id"
+        ]
+      },
+      {
+        "name": "get_bucket_notification_config",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_ownership_controls",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_policy",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_policy_status",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_replication",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_req_payment",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_tagging",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_versioning",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_file_info",
+        "params": [
+          "bucket_name",
+          "file_name"
+        ]
+      },
+      {
+        "name": "list_buckets",
+        "params": []
+      },
+      {
+        "name": "list_files",
+        "params": [
+          "bucket_name",
+          "prefix",
+          "delimiter"
+        ]
+      },
+      {
+        "name": "upload",
+        "params": [
+          "filename_or_path",
+          "bucket_name",
+          "prefix"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.aws.security_groups",
+    "className": "AWSSecurityGroupsHandler",
+    "srcPath": "superagentx_handlers.aws.security_groups",
+    "constructorArgs": [
+      "aws_access_key_id",
+      "aws_secret_access_key",
+      "region_name"
+    ],
+    "tools": [
+      {
+        "name": "get_ec2_security_groups",
+        "params": []
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.aws.serverless",
+    "className": "AWSLambdaHandler",
+    "srcPath": "superagentx_handlers.aws.serverless",
+    "constructorArgs": [
+      "aws_access_key_id",
+      "aws_secret_access_key",
+      "region_name"
+    ],
+    "tools": [
+      {
+        "name": "get_lambda_functions",
+        "params": []
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.azure.application_gateway",
+    "className": "AzureApplicationGatewayHandler",
+    "srcPath": "superagentx_handlers.azure.application_gateway",
+    "constructorArgs": [
+      "subscription_id",
+      "client_id",
+      "client_secret",
+      "tenant_id",
+      "credential"
+    ],
+    "tools": [
+      {
+        "name": "collect_all_application_gateway_data",
+        "params": [
+          "resource_group_name"
+        ]
+      },
+      {
+        "name": "collect_authentication_authorization_details",
+        "params": [
+          "resource_group_name"
+        ]
+      },
+      {
+        "name": "get_application_gateway",
+        "params": [
+          "resource_group_name",
+          "gateway_name"
+        ]
+      },
+      {
+        "name": "get_application_gateway_backend_health",
+        "params": [
+          "resource_group_name",
+          "gateway_name"
+        ]
+      },
+      {
+        "name": "get_application_gateway_waf_policies",
+        "params": [
+          "resource_group_name"
+        ]
+      },
+      {
+        "name": "get_application_gateways",
+        "params": [
+          "resource_group_name"
+        ]
+      },
+      {
+        "name": "get_public_ip_addresses",
+        "params": [
+          "resource_group_name"
+        ]
+      },
+      {
+        "name": "get_resource_groups",
+        "params": []
+      },
+      {
+        "name": "get_virtual_networks",
+        "params": [
+          "resource_group_name"
+        ]
+      },
+      {
+        "name": "start_application_gateway",
+        "params": [
+          "resource_group_name",
+          "gateway_name"
+        ]
+      },
+      {
+        "name": "stop_application_gateway",
+        "params": [
+          "resource_group_name",
+          "gateway_name"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.azure.cloud_functions",
+    "className": "AzureFunctionHandler",
+    "srcPath": "superagentx_handlers.azure.cloud_functions",
+    "constructorArgs": [
+      "subscription_id",
+      "tenant_id",
+      "client_id",
+      "client_secret"
+    ],
+    "tools": [
+      {
+        "name": "get_all_function_apps_in_subscription",
+        "params": []
+      },
+      {
+        "name": "get_function_app_by_name",
+        "params": [
+          "resource_group_name",
+          "function_app_name"
+        ]
+      },
+      {
+        "name": "get_function_app_configuration",
+        "params": [
+          "resource_group_name",
+          "function_app_name"
+        ]
+      },
+      {
+        "name": "get_function_apps_by_resource_group",
+        "params": [
+          "resource_group_name"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.azure.iam",
+    "className": "EntraIAMHandler",
+    "srcPath": "superagentx_handlers.azure.iam",
+    "constructorArgs": [
+      "tenant_id",
+      "client_id",
+      "client_secret"
+    ],
+    "tools": [
+      {
+        "name": "change_user_role",
+        "params": [
+          "user_id",
+          "role_display_name",
+          "action"
+        ]
+      },
+      {
+        "name": "collect_all_entra_iam_evidence",
+        "params": []
+      },
+      {
+        "name": "collect_applications_iam_evidence",
+        "params": []
+      },
+      {
+        "name": "collect_groups_iam_evidence",
+        "params": []
+      },
+      {
+        "name": "collect_login_logs",
+        "params": [
+          "days_ago"
+        ]
+      },
+      {
+        "name": "collect_mfa_status_evidence",
+        "params": [
+          "days_ago"
+        ]
+      },
+      {
+        "name": "collect_roles_definitions",
+        "params": []
+      },
+      {
+        "name": "collect_users_iam_evidence",
+        "params": []
+      },
+      {
+        "name": "reset_user_password",
+        "params": [
+          "user_id",
+          "force_change_next_signin"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.azure.loadbalancer",
+    "className": "AzureLoadBalancerHandler",
+    "srcPath": "superagentx_handlers.azure.loadbalancer",
+    "constructorArgs": [
+      "subscription_id",
+      "tenant_id",
+      "client_id",
+      "client_secret"
+    ],
+    "tools": [
+      {
+        "name": "get_all_load_balancers_in_subscription",
+        "params": []
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.azure.nsg",
+    "className": "AzureNSGHandler",
+    "srcPath": "superagentx_handlers.azure.nsg",
+    "constructorArgs": [
+      "subscription_id",
+      "tenant_id",
+      "client_id",
+      "client_secret"
+    ],
+    "tools": [
+      {
+        "name": "get_network_security_groups",
+        "params": []
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.azure.storage",
+    "className": "AzureStorageHandler",
+    "srcPath": "superagentx_handlers.azure.storage",
+    "constructorArgs": [
+      "subscription_id",
+      "tenant_id",
+      "client_id",
+      "client_secret"
+    ],
+    "tools": [
+      {
+        "name": "list_storage_accounts",
+        "params": []
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.azure.vm",
+    "className": "AzureVMHandler",
+    "srcPath": "superagentx_handlers.azure.vm",
+    "constructorArgs": [
+      "subscription_id",
+      "tenant_id",
+      "client_id",
+      "client_secret"
+    ],
+    "tools": [
+      {
+        "name": "get_vms",
+        "params": []
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.bitbucket",
+    "className": "BitbucketHandler",
+    "srcPath": "superagentx_handlers.bitbucket",
+    "constructorArgs": [
+      "api_base_url",
+      "access_token"
+    ],
+    "tools": [
+      {
+        "name": "create_issue",
+        "params": [
+          "workspace",
+          "repository_name",
+          "title",
+          "content"
+        ]
+      },
+      {
+        "name": "create_pull_request",
+        "params": [
+          "workspace",
+          "repository_name",
+          "title",
+          "source_branch",
+          "destination_branch",
+          "description"
+        ]
+      },
+      {
+        "name": "get_projects",
+        "params": [
+          "workspace"
+        ]
+      },
+      {
+        "name": "get_repository",
+        "params": [
+          "workspace",
+          "repository_name"
+        ]
+      },
+      {
+        "name": "get_user_email",
+        "params": []
+      },
+      {
+        "name": "get_workspaces",
+        "params": []
+      },
+      {
+        "name": "issues",
+        "params": [
+          "workspace",
+          "repository_name",
+          "state"
+        ]
+      },
+      {
+        "name": "pull_requests",
+        "params": [
+          "workspace",
+          "repository_name",
+          "state"
+        ]
+      },
+      {
+        "name": "repository_summary",
+        "params": [
+          "workspace",
+          "project_key"
+        ]
+      },
+      {
+        "name": "update_issue",
+        "params": [
+          "workspace",
+          "repository_name",
+          "issue_id",
+          "title",
+          "content",
+          "state"
+        ]
+      },
+      {
+        "name": "user_details",
+        "params": []
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.crm.hubspot_crm",
+    "className": "HubSpotHandler",
+    "srcPath": "superagentx_handlers.crm.hubspot_crm",
+    "constructorArgs": [
+      "token"
+    ],
+    "tools": [
+      {
+        "name": "create_company",
+        "params": [
+          "name",
+          "domain"
+        ]
+      },
+      {
+        "name": "create_contact",
+        "params": [
+          "email",
+          "first_name",
+          "last_name"
+        ]
+      },
+      {
+        "name": "create_ticket",
+        "params": [
+          "subject",
+          "content",
+          "pipeline",
+          "pipeline_stage",
+          "source_from",
+          "priority"
+        ]
+      },
+      {
+        "name": "get_all_company",
+        "params": []
+      },
+      {
+        "name": "get_all_contact",
+        "params": []
+      },
+      {
+        "name": "get_all_deals",
+        "params": []
+      },
+      {
+        "name": "get_all_tickets",
+        "params": []
+      },
+      {
+        "name": "get_ticket_status",
+        "params": [
+          "policy_number",
+          "property_name"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.csv_cli",
+    "className": "CsvHandler",
+    "srcPath": "superagentx_handlers.csv_cli",
+    "constructorArgs": [
+      "file_path",
+      "llm_client"
+    ],
+    "tools": [
+      {
+        "name": "search",
+        "params": [
+          "query"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.cybersecurity.snyk",
+    "className": "SnykHandler",
+    "srcPath": "superagentx_handlers.cybersecurity.snyk",
+    "constructorArgs": [
+      "api_token",
+      "base_url",
+      "version",
+      "timeout"
+    ],
+    "tools": [
+      {
+        "name": "collect_all_container_data",
+        "params": [
+          "org_id"
+        ]
+      },
+      {
+        "name": "collect_all_snyk_data",
+        "params": [
+          "org_id"
+        ]
+      },
+      {
+        "name": "get_apps",
+        "params": [
+          "org_id",
+          "limit"
+        ]
+      },
+      {
+        "name": "get_container_image",
+        "params": [
+          "org_id",
+          "image_id"
+        ]
+      },
+      {
+        "name": "get_container_image_target_refs",
+        "params": [
+          "org_id",
+          "image_id",
+          "limit"
+        ]
+      },
+      {
+        "name": "get_container_images",
+        "params": [
+          "org_id",
+          "limit"
+        ]
+      },
+      {
+        "name": "get_dependencies",
+        "params": [
+          "org_id",
+          "project_id",
+          "limit"
+        ]
+      },
+      {
+        "name": "get_integrations",
+        "params": [
+          "org_id"
+        ]
+      },
+      {
+        "name": "get_licenses",
+        "params": [
+          "org_id",
+          "limit"
+        ]
+      },
+      {
+        "name": "get_organizations",
+        "params": []
+      },
+      {
+        "name": "get_project_issues",
+        "params": [
+          "org_id",
+          "project_id",
+          "limit"
+        ]
+      },
+      {
+        "name": "get_projects",
+        "params": [
+          "org_id",
+          "limit"
+        ]
+      },
+      {
+        "name": "get_targets",
+        "params": [
+          "org_id",
+          "limit"
+        ]
+      },
+      {
+        "name": "get_users",
+        "params": [
+          "org_id",
+          "limit"
+        ]
+      },
+      {
+        "name": "get_vulnerabilities",
+        "params": [
+          "org_id",
+          "limit",
+          "severity"
+        ]
+      },
+      {
+        "name": "get_vulnerability_details",
+        "params": [
+          "vuln_id"
+        ]
+      },
+      {
+        "name": "monitor_dep_graph",
+        "params": [
+          "dep_graph_data"
+        ]
+      },
+      {
+        "name": "monitor_project",
+        "params": [
+          "org_id",
+          "project_data"
+        ]
+      },
+      {
+        "name": "test_project",
+        "params": [
+          "org_id",
+          "project_id"
+        ]
+      },
+      {
+        "name": "update_container_image_target_refs",
+        "params": [
+          "org_id",
+          "image_id",
+          "target_refs_data"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.datadog.incidents",
+    "className": "DDIncidentsHandler",
+    "srcPath": "superagentx_handlers.datadog.incidents",
+    "constructorArgs": [
+      "host",
+      "api_key",
+      "app_key"
+    ],
+    "tools": [
+      {
+        "name": "list_incidents",
+        "params": []
+      },
+      {
+        "name": "search_incidents",
+        "params": [
+          "query"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.docker_deployment",
+    "className": "DockerRunHandler",
+    "srcPath": "superagentx_handlers.docker_deployment",
+    "constructorArgs": [],
+    "tools": [
+      {
+        "name": "docker_deploy",
+        "params": [
+          "image",
+          "project_path",
+          "ports"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.ecommerce.amazon",
+    "className": "AmazonHandler",
+    "srcPath": "superagentx_handlers.ecommerce.amazon",
+    "constructorArgs": [
+      "api_key",
+      "country",
+      "top_items"
+    ],
+    "tools": [
+      {
+        "name": "product_reviews",
+        "params": [
+          "asin"
+        ]
+      },
+      {
+        "name": "product_search",
+        "params": [
+          "query"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.ecommerce.best_buy",
+    "className": "BestbuyHandler",
+    "srcPath": "superagentx_handlers.ecommerce.best_buy",
+    "constructorArgs": [
+      "api_key"
+    ],
+    "tools": [
+      {
+        "name": "get_best_buy_info",
+        "params": [
+          "search_text"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.ecommerce.fake_amazon",
+    "className": "FakeAmazonHandler",
+    "srcPath": "superagentx_handlers.ecommerce.fake_amazon",
+    "constructorArgs": [
+      "llm_client",
+      "product_models",
+      "total"
+    ],
+    "tools": [
+      {
+        "name": "product_search",
+        "params": [
+          "query"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.ecommerce.fake_flipkart",
+    "className": "FakeFlipkartHandler",
+    "srcPath": "superagentx_handlers.ecommerce.fake_flipkart",
+    "constructorArgs": [
+      "llm_client",
+      "product_models",
+      "total"
+    ],
+    "tools": [
+      {
+        "name": "product_search",
+        "params": [
+          "query"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.ecommerce.fake_product",
+    "className": "FakeProductHandler",
+    "srcPath": "superagentx_handlers.ecommerce.fake_product",
+    "constructorArgs": [
+      "llm_client",
+      "product_models",
+      "total"
+    ],
+    "tools": []
+  },
+  {
+    "module": "superagentx_handlers.ecommerce.flipkart",
+    "className": "FlipkartHandler",
+    "srcPath": "superagentx_handlers.ecommerce.flipkart",
+    "constructorArgs": [
+      "api_key",
+      "top_items"
+    ],
+    "tools": [
+      {
+        "name": "product_reviews",
+        "params": [
+          "pid"
+        ]
+      },
+      {
+        "name": "product_search",
+        "params": [
+          "query"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.ecommerce.walmart",
+    "className": "WalmartHandler",
+    "srcPath": "superagentx_handlers.ecommerce.walmart",
+    "constructorArgs": [
+      "api_key",
+      "top_items"
+    ],
+    "tools": [
+      {
+        "name": "product_reviews",
+        "params": [
+          "url"
+        ]
+      },
+      {
+        "name": "product_search",
+        "params": [
+          "query"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.extract_ai.doc_extract",
+    "className": "ExtractHandler",
+    "srcPath": "superagentx_handlers.extract_ai.doc_extract",
+    "constructorArgs": [
+      "llm_config"
+    ],
+    "tools": [
+      {
+        "name": "extract_data",
+        "params": [
+          "prompt",
+          "file_path",
+          "base64_data"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.finance.finance_handler",
+    "className": "FinanceHandler",
+    "srcPath": "superagentx_handlers.finance",
+    "constructorArgs": [
+      "source_type",
+      "connection",
+      "approval_threshold",
+      "amount_field"
+    ],
+    "tools": [
+      {
+        "name": "prepare_workpaper",
+        "params": [
+          "title",
+          "records",
+          "checks",
+          "notes"
+        ]
+      },
+      {
+        "name": "read_records",
+        "params": [
+          "source",
+          "query",
+          "sheet",
+          "limit"
+        ]
+      },
+      {
+        "name": "validate_workpaper",
+        "params": [
+          "workpaper",
+          "rules",
+          "required_fields"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.gcp.api_gateway",
+    "className": "GCPAPIGatewayHandler",
+    "srcPath": "superagentx_handlers.gcp.api_gateway",
+    "constructorArgs": [
+      "creds"
+    ],
+    "tools": [
+      {
+        "name": "list_gateways",
+        "params": [
+          "page_size"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.gcp.calender",
+    "className": "CalenderHandler",
+    "srcPath": "superagentx_handlers.gcp.calender",
+    "constructorArgs": [
+      "credentials"
+    ],
+    "tools": [
+      {
+        "name": "get_events_by_type",
+        "params": [
+          "event_type"
+        ]
+      },
+      {
+        "name": "get_month_events",
+        "params": []
+      },
+      {
+        "name": "get_today_events",
+        "params": []
+      },
+      {
+        "name": "get_week_events",
+        "params": []
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.gcp.cloud_run",
+    "className": "GCPCloudRunHandler",
+    "srcPath": "superagentx_handlers.gcp.cloud_run",
+    "constructorArgs": [
+      "creds"
+    ],
+    "tools": [
+      {
+        "name": "get_gcp_cloud_run_details",
+        "params": []
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.gcp.compute",
+    "className": "GcpComputeHandler",
+    "srcPath": "superagentx_handlers.gcp.compute",
+    "constructorArgs": [
+      "service_account_info"
+    ],
+    "tools": [
+      {
+        "name": "collect_all_compute_info",
+        "params": [
+          "project_id"
+        ]
+      },
+      {
+        "name": "collect_disks",
+        "params": [
+          "project_id",
+          "zone"
+        ]
+      },
+      {
+        "name": "collect_firewall_rules",
+        "params": [
+          "project_id"
+        ]
+      },
+      {
+        "name": "collect_images",
+        "params": [
+          "project_id"
+        ]
+      },
+      {
+        "name": "collect_instances",
+        "params": [
+          "project_id",
+          "zone"
+        ]
+      },
+      {
+        "name": "collect_networks",
+        "params": [
+          "project_id"
+        ]
+      },
+      {
+        "name": "collect_snapshots",
+        "params": [
+          "project_id"
+        ]
+      },
+      {
+        "name": "collect_subnetworks",
+        "params": [
+          "project_id",
+          "region"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.gcp.firewall",
+    "className": "GCPFirewallHandler",
+    "srcPath": "superagentx_handlers.gcp.firewall",
+    "constructorArgs": [
+      "creds"
+    ],
+    "tools": [
+      {
+        "name": "get_firewall_details",
+        "params": []
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.gcp.gmail",
+    "className": "GmailHandler",
+    "srcPath": "superagentx_handlers.gcp.gmail",
+    "constructorArgs": [
+      "credentials"
+    ],
+    "tools": [
+      {
+        "name": "create_draft_email",
+        "params": [
+          "from_address",
+          "to",
+          "subject",
+          "user_id",
+          "content"
+        ]
+      },
+      {
+        "name": "get_user_profile",
+        "params": [
+          "user_id"
+        ]
+      },
+      {
+        "name": "read_mail",
+        "params": [
+          "max_results"
+        ]
+      },
+      {
+        "name": "send_email",
+        "params": [
+          "from_address",
+          "to",
+          "subject",
+          "user_id",
+          "content"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.gcp.iam",
+    "className": "GCPIAMHandler",
+    "srcPath": "superagentx_handlers.gcp.iam",
+    "constructorArgs": [
+      "scope",
+      "creds"
+    ],
+    "tools": [
+      {
+        "name": "collect_all_iam_evidence",
+        "params": []
+      },
+      {
+        "name": "collect_folder_iam_evidence",
+        "params": [
+          "parent_resource"
+        ]
+      },
+      {
+        "name": "collect_organization_iam_evidence",
+        "params": []
+      },
+      {
+        "name": "collect_project_iam_evidence",
+        "params": [
+          "parent_resource"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.gcp.loadbalancer",
+    "className": "GCPLoadBalancerHandler",
+    "srcPath": "superagentx_handlers.gcp.loadbalancer",
+    "constructorArgs": [
+      "creds"
+    ],
+    "tools": [
+      {
+        "name": "list_all_load_balancer_components",
+        "params": []
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.gcp.security_role",
+    "className": "GcpSecurityRoleHandler",
+    "srcPath": "superagentx_handlers.gcp.security_role",
+    "constructorArgs": [
+      "service_account_info"
+    ],
+    "tools": [
+      {
+        "name": "collect_all_security_info",
+        "params": [
+          "project_id",
+          "organization_id"
+        ]
+      },
+      {
+        "name": "collect_custom_roles",
+        "params": [
+          "project_id",
+          "organization_id"
+        ]
+      },
+      {
+        "name": "collect_folder_iam",
+        "params": [
+          "parent_resource",
+          "organization_id"
+        ]
+      },
+      {
+        "name": "collect_organization_iam",
+        "params": []
+      },
+      {
+        "name": "collect_project_iam",
+        "params": [
+          "parent_resource",
+          "project_id"
+        ]
+      },
+      {
+        "name": "collect_service_accounts",
+        "params": [
+          "project_id"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.gcp.storage",
+    "className": "GCPStorageHandler",
+    "srcPath": "superagentx_handlers.gcp.storage",
+    "constructorArgs": [
+      "service_account_info"
+    ],
+    "tools": [
+      {
+        "name": "get_all_buckets_info",
+        "params": []
+      },
+      {
+        "name": "get_bucket",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_acl",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_cors",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_encryption",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_iam_policy",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_labels",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_lifecycle_rules",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_location",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_logging",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_notification_config",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_bucket_owner",
+        "params": [
+          "bucket_name"
+        ]
+      },
+      {
+        "name": "get_file_info",
+        "params": [
+          "bucket_name",
+          "file_name"
+        ]
+      },
+      {
+        "name": "list_buckets",
+        "params": []
+      },
+      {
+        "name": "list_files",
+        "params": [
+          "bucket_name",
+          "prefix",
+          "delimiter"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.github",
+    "className": "GitHubHandler",
+    "srcPath": "superagentx_handlers.github",
+    "constructorArgs": [
+      "api_base_url",
+      "access_token"
+    ],
+    "tools": [
+      {
+        "name": "branch_protection",
+        "params": [
+          "username",
+          "repository_name",
+          "branch_name"
+        ]
+      },
+      {
+        "name": "fetch_all_pages",
+        "params": [
+          "url",
+          "headers",
+          "params"
+        ]
+      },
+      {
+        "name": "get_dependabot_alerts",
+        "params": [
+          "username",
+          "repository_name",
+          "state"
+        ]
+      },
+      {
+        "name": "get_packages",
+        "params": [
+          "username"
+        ]
+      },
+      {
+        "name": "get_repository_dependabot_secrets",
+        "params": [
+          "username",
+          "repository_name"
+        ]
+      },
+      {
+        "name": "list_organization_members",
+        "params": [
+          "org_name",
+          "role",
+          "filter_2fa"
+        ]
+      },
+      {
+        "name": "list_repository_dependencies",
+        "params": [
+          "username",
+          "repository_name"
+        ]
+      },
+      {
+        "name": "mfa_evidence",
+        "params": [
+          "org_name"
+        ]
+      },
+      {
+        "name": "organization_details",
+        "params": [
+          "org_name"
+        ]
+      },
+      {
+        "name": "pull_requests",
+        "params": [
+          "username",
+          "repository_name",
+          "state"
+        ]
+      },
+      {
+        "name": "repository_branches",
+        "params": [
+          "username",
+          "repository_name"
+        ]
+      },
+      {
+        "name": "repository_summary",
+        "params": [
+          "entity_name"
+        ]
+      },
+      {
+        "name": "sync_repo",
+        "params": [
+          "repo_url",
+          "branch_name",
+          "local_path"
+        ]
+      },
+      {
+        "name": "user_details",
+        "params": [
+          "username"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.gitlab",
+    "className": "GitlabHandler",
+    "srcPath": "superagentx_handlers.gitlab",
+    "constructorArgs": [
+      "private_token",
+      "url"
+    ],
+    "tools": [
+      {
+        "name": "get_branch_protection_rules",
+        "params": [
+          "project_id"
+        ]
+      },
+      {
+        "name": "get_branches",
+        "params": [
+          "project_id"
+        ]
+      },
+      {
+        "name": "get_groups_and_members",
+        "params": []
+      },
+      {
+        "name": "get_hooks",
+        "params": [
+          "project_id"
+        ]
+      },
+      {
+        "name": "get_issues",
+        "params": [
+          "project_id"
+        ]
+      },
+      {
+        "name": "get_merge_requests",
+        "params": [
+          "project_id"
+        ]
+      },
+      {
+        "name": "get_packages",
+        "params": [
+          "project_id"
+        ]
+      },
+      {
+        "name": "get_pipelines",
+        "params": [
+          "project_id"
+        ]
+      },
+      {
+        "name": "get_projects",
+        "params": []
+      },
+      {
+        "name": "get_user_profile",
+        "params": []
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.google.calender",
+    "className": "GoogleCalendarHandler",
+    "srcPath": "superagentx_handlers.google.calender",
+    "constructorArgs": [
+      "access_token"
+    ],
+    "tools": [
+      {
+        "name": "clear_all_meetings",
+        "params": [
+          "start_date"
+        ]
+      },
+      {
+        "name": "create_meeting",
+        "params": [
+          "summary",
+          "start_date",
+          "start_time",
+          "end_date",
+          "end_time",
+          "attendees",
+          "description",
+          "timezone"
+        ]
+      },
+      {
+        "name": "list_meetings",
+        "params": [
+          "max_results",
+          "from_now"
+        ]
+      },
+      {
+        "name": "reschedule_meeting",
+        "params": [
+          "summary",
+          "search_date",
+          "new_start_date",
+          "new_start_time",
+          "new_end_date",
+          "new_end_time"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.google.gmail",
+    "className": "GmailHandler",
+    "srcPath": "superagentx_handlers.google.gmail",
+    "constructorArgs": [
+      "access_token",
+      "download_dir"
+    ],
+    "tools": [
+      {
+        "name": "delete_email",
+        "params": [
+          "message_id"
+        ]
+      },
+      {
+        "name": "download_attachments",
+        "params": [
+          "download_dir",
+          "max_results"
+        ]
+      },
+      {
+        "name": "get_email_attachments",
+        "params": [
+          "message_id"
+        ]
+      },
+      {
+        "name": "mark_email_as_read",
+        "params": [
+          "message_id"
+        ]
+      },
+      {
+        "name": "mark_email_as_unread",
+        "params": [
+          "message_id"
+        ]
+      },
+      {
+        "name": "read_latest_email",
+        "params": [
+          "max_results"
+        ]
+      },
+      {
+        "name": "search_unread_emails_by_keywords",
+        "params": [
+          "keywords",
+          "max_results"
+        ]
+      },
+      {
+        "name": "send_email",
+        "params": [
+          "to",
+          "subject",
+          "body"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.google.sheets",
+    "className": "GoogleSheetsHandler",
+    "srcPath": "superagentx_handlers.google.sheets",
+    "constructorArgs": [
+      "access_token"
+    ],
+    "tools": [
+      {
+        "name": "append_row",
+        "params": [
+          "spreadsheet_name",
+          "worksheet_name",
+          "row_values"
+        ]
+      },
+      {
+        "name": "clear_worksheet",
+        "params": [
+          "spreadsheet_name",
+          "worksheet_name"
+        ]
+      },
+      {
+        "name": "create_spreadsheet",
+        "params": [
+          "title"
+        ]
+      },
+      {
+        "name": "create_worksheet",
+        "params": [
+          "spreadsheet_name",
+          "worksheet_name",
+          "rows",
+          "cols"
+        ]
+      },
+      {
+        "name": "delete_spreadsheet",
+        "params": [
+          "spreadsheet_name"
+        ]
+      },
+      {
+        "name": "read_all",
+        "params": [
+          "spreadsheet_name",
+          "worksheet_name"
+        ]
+      },
+      {
+        "name": "write_table",
+        "params": [
+          "spreadsheet_name",
+          "worksheet_name",
+          "values"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.google.youtube",
+    "className": "YouTubeHandler",
+    "srcPath": "superagentx_handlers.google.youtube",
+    "constructorArgs": [
+      "access_token"
+    ],
+    "tools": [
+      {
+        "name": "get_channel_details_by_name",
+        "params": [
+          "channel_name"
+        ]
+      },
+      {
+        "name": "get_video_comments",
+        "params": [
+          "video_id",
+          "max_results"
+        ]
+      },
+      {
+        "name": "update_video_thumbnail",
+        "params": [
+          "video_id",
+          "thumbnail_path"
+        ]
+      },
+      {
+        "name": "update_video_title",
+        "params": [
+          "video_id",
+          "title",
+          "description",
+          "tags",
+          "category_id"
+        ]
+      },
+      {
+        "name": "upload_video",
+        "params": [
+          "video_path",
+          "title",
+          "description",
+          "tags",
+          "category_id",
+          "privacy_status"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.image_generator",
+    "className": "ClipDropClient",
+    "srcPath": "superagentx_handlers.image_generator",
+    "constructorArgs": [
+      "api_key",
+      "end_point"
+    ],
+    "tools": [
+      {
+        "name": "remove_background_from_image",
+        "params": [
+          "image_path",
+          "output_path"
+        ]
+      },
+      {
+        "name": "replace_background_from_image",
+        "params": [
+          "image_path",
+          "background_prompt",
+          "output_path"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.job_handler",
+    "className": "JobCustomHandler",
+    "srcPath": "superagentx_handlers.job_handler",
+    "constructorArgs": [
+      "master_key"
+    ],
+    "tools": [
+      {
+        "name": "create_job",
+        "params": [
+          "query",
+          "data"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.kafka_consumer",
+    "className": "KafkaConsumerHandler",
+    "srcPath": "superagentx_handlers.kafka_consumer",
+    "constructorArgs": [
+      "llm",
+      "policy_path",
+      "bootstrap_servers",
+      "topic_name",
+      "consumer_group_id",
+      "output_dir_path",
+      "poll_timeout_seconds"
+    ],
+    "tools": [
+      {
+        "name": "consume_policy_batches",
+        "params": []
+      },
+      {
+        "name": "get_consumer_status",
+        "params": []
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.kafka_producer",
+    "className": "KafkaProducerHandler",
+    "srcPath": "superagentx_handlers.kafka_producer",
+    "constructorArgs": [
+      "bootstrap_servers",
+      "topic_name",
+      "batch_size"
+    ],
+    "tools": [
+      {
+        "name": "publish_excel",
+        "params": [
+          "file_path"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.linkedin",
+    "className": "LinkedInHandler",
+    "srcPath": "superagentx_handlers.linkedin",
+    "constructorArgs": [
+      "access_token"
+    ],
+    "tools": [
+      {
+        "name": "create_post",
+        "params": [
+          "text"
+        ]
+      },
+      {
+        "name": "get_profile",
+        "params": []
+      },
+      {
+        "name": "upload_image",
+        "params": [
+          "image_path"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.local_build",
+    "className": "BuildProcessHandler",
+    "srcPath": "superagentx_handlers.local_build",
+    "constructorArgs": [],
+    "tools": [
+      {
+        "name": "compile_react_app",
+        "params": [
+          "frontend_path",
+          "command",
+          "env"
+        ]
+      },
+      {
+        "name": "docker_build",
+        "params": [
+          "project_path",
+          "image_name",
+          "dockerfile",
+          "tag"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.microsoft.teams",
+    "className": "TeamsHandler",
+    "srcPath": "superagentx_handlers.microsoft.teams",
+    "constructorArgs": [
+      "access_token",
+      "team_id",
+      "channel_id"
+    ],
+    "tools": [
+      {
+        "name": "get_profile_info",
+        "params": []
+      },
+      {
+        "name": "send_channel_message",
+        "params": [
+          "message"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.ml.data_handler",
+    "className": "FraudDataHandler",
+    "srcPath": "superagentx_handlers.ml.data_handler",
+    "constructorArgs": [
+      "folder_path",
+      "sample_size"
+    ],
+    "tools": [
+      {
+        "name": "get_relationships",
+        "params": []
+      },
+      {
+        "name": "get_table",
+        "params": [
+          "table_name"
+        ]
+      },
+      {
+        "name": "get_tables",
+        "params": []
+      },
+      {
+        "name": "ingest",
+        "params": []
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.ml.ml_handler",
+    "className": "UniversalMLHandler",
+    "srcPath": "superagentx_handlers.ml.ml_handler",
+    "constructorArgs": [],
+    "tools": [
+      {
+        "name": "run",
+        "params": [
+          "framework",
+          "task",
+          "model_name",
+          "model_path",
+          "inputs",
+          "device",
+          "parameters",
+          "optimization"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.paddleocr",
+    "className": "PaddleOCRHandler",
+    "srcPath": "superagentx_handlers.paddleocr",
+    "constructorArgs": [
+      "model_name",
+      "lang"
+    ],
+    "tools": [
+      {
+        "name": "extract_pdf",
+        "params": [
+          "pdf_path",
+          "model_name"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.rabbitmq",
+    "className": "RabbitMQHandler",
+    "srcPath": "superagentx_handlers.rabbitmq",
+    "constructorArgs": [
+      "host",
+      "port",
+      "username",
+      "password",
+      "virtual_host",
+      "heartbeat",
+      "exchange_name",
+      "exchange_type"
+    ],
+    "tools": [
+      {
+        "name": "publish_message",
+        "params": [
+          "queue_name",
+          "message"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.salesforce",
+    "className": "SalesforceERPHandler",
+    "srcPath": "superagentx_handlers.salesforce",
+    "constructorArgs": [
+      "instance_url",
+      "access_token"
+    ],
+    "tools": [
+      {
+        "name": "check_stock",
+        "params": [
+          "query"
+        ]
+      },
+      {
+        "name": "create_invoice",
+        "params": [
+          "invoice_data"
+        ]
+      },
+      {
+        "name": "create_order",
+        "params": [
+          "order_data"
+        ]
+      },
+      {
+        "name": "create_purchase_order",
+        "params": [
+          "po_data"
+        ]
+      },
+      {
+        "name": "get_opportunity",
+        "params": [
+          "opportunity_id"
+        ]
+      },
+      {
+        "name": "process_closed_won",
+        "params": [
+          "opportunity_id",
+          "order_data",
+          "invoice_data",
+          "product_query",
+          "po_data"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.scrape",
+    "className": "ScrapeHandler",
+    "srcPath": "superagentx_handlers.scrape",
+    "constructorArgs": [],
+    "tools": [
+      {
+        "name": "scrap_content",
+        "params": [
+          "domain_urls"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.servicenow",
+    "className": "ServiceNowHandler",
+    "srcPath": "superagentx_handlers.servicenow",
+    "constructorArgs": [
+      "instance_url",
+      "username",
+      "password"
+    ],
+    "tools": [
+      {
+        "name": "get_assets_with_details_and_tickets",
+        "params": []
+      },
+      {
+        "name": "get_user_name",
+        "params": [
+          "user_sys_id"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.sftp",
+    "className": "SFTPHandler",
+    "srcPath": "superagentx_handlers.sftp",
+    "constructorArgs": [
+      "host",
+      "username",
+      "private_key",
+      "private_key_path",
+      "password",
+      "port",
+      "protocol",
+      "private_key_passphrase",
+      "remote_directory",
+      "local_path",
+      "known_hosts"
+    ],
+    "tools": [
+      {
+        "name": "create_directory",
+        "params": [
+          "remote_path"
+        ]
+      },
+      {
+        "name": "delete_file",
+        "params": [
+          "remote_path"
+        ]
+      },
+      {
+        "name": "download_file",
+        "params": [
+          "remote_path",
+          "local_path"
+        ]
+      },
+      {
+        "name": "get_file_info",
+        "params": [
+          "remote_path"
+        ]
+      },
+      {
+        "name": "list_files",
+        "params": [
+          "remote_path"
+        ]
+      },
+      {
+        "name": "scan_metadata",
+        "params": [
+          "batch_size",
+          "cursor"
+        ]
+      },
+      {
+        "name": "upload_file",
+        "params": [
+          "local_path",
+          "remote_path"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.slack",
+    "className": "SlackHandler",
+    "srcPath": "superagentx_handlers.slack",
+    "constructorArgs": [
+      "bot_token",
+      "channel_id"
+    ],
+    "tools": [
+      {
+        "name": "consume_and_forward_to_slack",
+        "params": [
+          "amqp_url",
+          "queue_name"
+        ]
+      },
+      {
+        "name": "get_channel_id",
+        "params": [
+          "channel_name"
+        ]
+      },
+      {
+        "name": "get_messages_from_channel",
+        "params": [
+          "limit"
+        ]
+      },
+      {
+        "name": "send_message_by_channel_name",
+        "params": [
+          "channel_name",
+          "text"
+        ]
+      },
+      {
+        "name": "send_slack_message",
+        "params": [
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.snowflake",
+    "className": "SnowflakeHandler",
+    "srcPath": "superagentx_handlers.snowflake",
+    "constructorArgs": [
+      "user",
+      "password",
+      "account",
+      "warehouse",
+      "database",
+      "schema",
+      "role"
+    ],
+    "tools": [
+      {
+        "name": "add_column",
+        "params": [
+          "table_name",
+          "column_name",
+          "column_type"
+        ]
+      },
+      {
+        "name": "create_table_with_values",
+        "params": [
+          "table_name",
+          "columns",
+          "values"
+        ]
+      },
+      {
+        "name": "delete_rows",
+        "params": [
+          "table_name",
+          "primary_key_column",
+          "primary_key_values"
+        ]
+      },
+      {
+        "name": "fetch_query_history",
+        "params": [
+          "limit"
+        ]
+      },
+      {
+        "name": "get_databases",
+        "params": []
+      },
+      {
+        "name": "get_query_events",
+        "params": [
+          "limit"
+        ]
+      },
+      {
+        "name": "get_schemas",
+        "params": []
+      },
+      {
+        "name": "get_table_columns",
+        "params": [
+          "table_name"
+        ]
+      },
+      {
+        "name": "get_tables",
+        "params": []
+      },
+      {
+        "name": "update_rows",
+        "params": [
+          "table_name",
+          "primary_key_column",
+          "primary_key_values",
+          "update_column",
+          "update_values"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.sql",
+    "className": "SQLHandler",
+    "srcPath": "superagentx_handlers.sql",
+    "constructorArgs": [
+      "database_type",
+      "database",
+      "host",
+      "port",
+      "username",
+      "password",
+      "llm"
+    ],
+    "tools": [
+      {
+        "name": "alter_table",
+        "params": [
+          "stmt",
+          "values"
+        ]
+      },
+      {
+        "name": "create_table",
+        "params": [
+          "stmt"
+        ]
+      },
+      {
+        "name": "delete",
+        "params": [
+          "stmt",
+          "values"
+        ]
+      },
+      {
+        "name": "drop_table",
+        "params": [
+          "stmt"
+        ]
+      },
+      {
+        "name": "get_schema_metadata",
+        "params": [
+          "schema"
+        ]
+      },
+      {
+        "name": "insert",
+        "params": [
+          "stmt",
+          "values"
+        ]
+      },
+      {
+        "name": "prompt_to_db",
+        "params": [
+          "user_prompt"
+        ]
+      },
+      {
+        "name": "select",
+        "params": [
+          "query"
+        ]
+      },
+      {
+        "name": "update",
+        "params": [
+          "stmt",
+          "values"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.taiga",
+    "className": "TaigaHandler",
+    "srcPath": "superagentx_handlers.taiga",
+    "constructorArgs": [
+      "username",
+      "password",
+      "base_url"
+    ],
+    "tools": [
+      {
+        "name": "get_all_processes",
+        "params": []
+      },
+      {
+        "name": "get_projects",
+        "params": []
+      },
+      {
+        "name": "get_stages",
+        "params": [
+          "kind",
+          "project_id"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.twitter",
+    "className": "TwitterHandler",
+    "srcPath": "superagentx_handlers.twitter",
+    "constructorArgs": [
+      "api_key",
+      "api_secret_key",
+      "access_token",
+      "access_token_secret"
+    ],
+    "tools": [
+      {
+        "name": "post_tweet",
+        "params": [
+          "text",
+          "link",
+          "hash_tags",
+          "user_tags"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.weather",
+    "className": "WeatherHandler",
+    "srcPath": "superagentx_handlers.weather",
+    "constructorArgs": [],
+    "tools": [
+      {
+        "name": "get_lat_long",
+        "params": [
+          "place"
+        ]
+      },
+      {
+        "name": "get_weather",
+        "params": [
+          "latitude",
+          "longitude"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.websitecrawler.amazon",
+    "className": "AmazonWebHandler",
+    "srcPath": "superagentx_handlers.websitecrawler.amazon",
+    "constructorArgs": [],
+    "tools": [
+      {
+        "name": "search",
+        "params": [
+          "query"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.whatsapp",
+    "className": "WhatsappHandler",
+    "srcPath": "superagentx_handlers.whatsapp",
+    "constructorArgs": [
+      "phone_number_id",
+      "access_token",
+      "whatsapp_api_url"
+    ],
+    "tools": [
+      {
+        "name": "send_whatsapp_message",
+        "params": [
+          "to_number",
+          "message_text"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.wikipedia",
+    "className": "WikipediaHandler",
+    "srcPath": "superagentx_handlers.wikipedia",
+    "constructorArgs": [
+      "lang"
+    ],
+    "tools": [
+      {
+        "name": "get_summary",
+        "params": [
+          "query"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.zoho_help_desk",
+    "className": "ZohoHelpDeskHandler",
+    "srcPath": "superagentx_handlers.zoho_help_desk",
+    "constructorArgs": [
+      "org_id",
+      "auth_token",
+      "base_url"
+    ],
+    "tools": [
+      {
+        "name": "change_process_stage",
+        "params": [
+          "ticket_id",
+          "stage_name"
+        ]
+      },
+      {
+        "name": "change_status",
+        "params": [
+          "ticket_id",
+          "status"
+        ]
+      },
+      {
+        "name": "get_ticket",
+        "params": [
+          "ticket_id"
+        ]
+      },
+      {
+        "name": "trigger_blueprint_transition",
+        "params": [
+          "ticket_id",
+          "transition_id"
+        ]
+      },
+      {
+        "name": "update_ticket",
+        "params": [
+          "ticket_id",
+          "fields"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.zohohirs",
+    "className": "ZohoHIRSHandler",
+    "srcPath": "superagentx_handlers.zohohirs",
+    "constructorArgs": [
+      "access_token"
+    ],
+    "tools": [
+      {
+        "name": "list_employees",
+        "params": []
+      },
+      {
+        "name": "list_offboarding_workflows",
+        "params": []
+      },
+      {
+        "name": "list_onboarding_workflows",
+        "params": []
+      },
+      {
+        "name": "list_role_change_workflows",
+        "params": []
+      }
+    ]
+  }
+]
