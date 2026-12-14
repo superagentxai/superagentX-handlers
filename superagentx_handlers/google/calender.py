@@ -377,3 +377,88 @@ class GoogleCalendarHandler(BaseHandler):
         except Exception as e:
             logger.error(f"Error clearing meetings → {e}")
             return {"status": "failed", "error": str(e)}
+
+    @staticmethod
+    def _parse_iso(value: str) -> datetime:
+        parsed = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed
+
+    @tool
+    async def list_free_slots(
+            self,
+            start: str,
+            end: str,
+            duration_minutes: int = 30,
+            calendar_id: str = "primary"
+    ) -> Dict[str, Any]:
+        """
+        List the free time in a calendar between two moments. Read-only: nothing is booked.
+
+        Uses the Google Calendar free/busy query and returns every free interval that is at
+        least duration_minutes long.
+
+        Args:
+            start: window start as an ISO 8601 date-time, e.g. "2026-12-15T09:00:00+05:30"
+                   (a value without an offset is treated as UTC).
+            end: window end as an ISO 8601 date-time; must be after start.
+            duration_minutes: the shortest free interval to return (default 30).
+            calendar_id: the calendar to check (default "primary").
+
+        Returns:
+            {"status": "success", "calendar_id", "free_slots": [{"start", "end", "minutes"}]}
+            or {"status": "failed", "error": "..."}.
+        """
+        try:
+            window_start = self._parse_iso(start)
+            window_end = self._parse_iso(end)
+            if window_end <= window_start:
+                raise ValueError("end must be after start")
+            minutes = int(duration_minutes)
+            if minutes <= 0:
+                raise ValueError("duration_minutes must be positive")
+            calendar_id = calendar_id or "primary"
+
+            body = {
+                "timeMin": window_start.isoformat(),
+                "timeMax": window_end.isoformat(),
+                "items": [{"id": calendar_id}],
+            }
+            result = await self.sync_to_async(
+                lambda: self.service.freebusy().query(body=body).execute()
+            )
+
+            calendar = (result.get("calendars") or {}).get(calendar_id) or {}
+            if calendar.get("errors"):
+                reasons = ", ".join(str(e.get("reason")) for e in calendar["errors"])
+                raise ValueError(f"free/busy lookup failed for the calendar: {reasons}")
+
+            busy = sorted(
+                (self._parse_iso(b["start"]), self._parse_iso(b["end"]))
+                for b in calendar.get("busy", [])
+            )
+
+            needed = timedelta(minutes=minutes)
+            free_slots = []
+            cursor = window_start
+            for busy_start, busy_end in busy + [(window_end, window_end)]:
+                busy_start = max(busy_start, window_start)
+                slot_end = min(busy_start, window_end)
+                if slot_end - cursor >= needed:
+                    free_slots.append({
+                        "start": cursor.isoformat(),
+                        "end": slot_end.isoformat(),
+                        "minutes": int((slot_end - cursor).total_seconds() // 60)
+                    })
+                cursor = max(cursor, min(busy_end, window_end))
+
+            return {
+                "status": "success",
+                "calendar_id": calendar_id,
+                "free_slots": free_slots
+            }
+
+        except Exception as e:
+            logger.error(f"Error listing free slots → {e}")
+            return {"status": "failed", "error": str(e)}
