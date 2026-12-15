@@ -1,10 +1,16 @@
 import asyncio
+import base64
 import errno
 import ftplib
+import hashlib
+import json
 import logging
+import os
 import posixpath
 import socket
 from datetime import datetime, timezone
+
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from pathlib import Path
 from typing import Any
 
@@ -26,9 +32,9 @@ class FTPHandler(BaseHandler):
 
     def __init__(
         self,
-        host: str,
-        username: str,
-        password: str,
+        host: str | None = None,
+        username: str | None = None,
+        password: str | None = None,
         port: int = 21,
         protocol: str = "ftp",
         remote_directory: str | None = None,
@@ -36,22 +42,60 @@ class FTPHandler(BaseHandler):
         passive: bool = True,
         encoding: str = "utf-8",
         timeout: int = CONNECTION_TIMEOUT,
+        query: dict[str, Any] | None = None,
+        master_key: str | None = None,
         **kwargs,
     ):
         super().__init__(**kwargs)
 
+        self.query_context: dict[str, Any] = {}
+        self.query_cursor_data: dict[str, Any] | None = None
+        self._master_key = master_key or os.getenv("OAUTH_TOKEN_ENC_KEY") or os.getenv("CREDENTIAL_MASTER_KEY")
+
+        # Preserve plaintext constructor usage. If a query is supplied, its
+        # decrypted credentials take precedence over constructor credentials.
+        initial_config = {
+            "host": host,
+            "username": username,
+            "password": password,
+            "port": port,
+            "protocol": protocol,
+            "remote_directory": remote_directory,
+            "local_path": local_path,
+            "passive": passive,
+            "encoding": encoding,
+            "timeout": timeout,
+        }
+        if query is not None:
+            initial_config.update(self._credentials_from_query(query))
+            job_info = query.get("jobInfo") or {}
+            self.query_cursor_data = job_info.get("cursorData")
+
+        self.config = self._validate_and_build_config(initial_config)
+
+    @staticmethod
+    def _validate_and_build_config(config: dict[str, Any]) -> dict[str, Any]:
+        protocol = config.get("protocol", "ftp")
+        host = config.get("host")
+        username = config.get("username")
+        password = config.get("password")
+
         if not isinstance(protocol, str) or protocol.lower() != "ftp":
             raise ValueError("Only FTP protocol is supported")
-        if not isinstance(host, str) or not host.strip():
-            raise ValueError("FTP host is required")
-        if not isinstance(username, str) or not username.strip():
-            raise ValueError("FTP username is required")
-        if not isinstance(password, str) or not password:
-            raise ValueError("FTP password is required")
+        if host is not None and (not isinstance(host, str) or not host.strip()):
+            raise ValueError("FTP host must be a non-empty string")
+        if username is not None and (
+            not isinstance(username, str) or not username.strip()
+        ):
+            raise ValueError("FTP username must be a non-empty string")
+        if password is not None and (
+            not isinstance(password, str) or not password
+        ):
+            raise ValueError("FTP password must be a non-empty string")
 
         try:
-            port = int(port)
-            timeout = int(timeout)
+            port = int(config.get("port", 21))
+            timeout = int(config.get("timeout", FTPHandler.CONNECTION_TIMEOUT))
         except (TypeError, ValueError) as exc:
             raise ValueError("FTP port and timeout must be valid integers") from exc
 
@@ -59,22 +103,111 @@ class FTPHandler(BaseHandler):
             raise ValueError("FTP port must be between 1 and 65535")
         if timeout <= 0:
             raise ValueError("FTP timeout must be greater than zero")
+
+        encoding = config.get("encoding", "utf-8")
         if not isinstance(encoding, str) or not encoding.strip():
             raise ValueError("FTP encoding must be a non-empty string")
 
-        self.config = {
+        return {
             "protocol": "ftp",
-            "host": host.strip(),
+            "host": host.strip() if isinstance(host, str) else None,
             "port": port,
-            "username": username.strip(),
+            "username": username.strip() if isinstance(username, str) else None,
             "password": password,
             "authentication_type": "password",
-            "remote_directory": remote_directory,
-            "local_path": local_path,
-            "passive": bool(passive),
+            "remote_directory": config.get("remote_directory"),
+            "local_path": config.get("local_path"),
+            "passive": bool(config.get("passive", True)),
             "encoding": encoding,
             "timeout": timeout,
         }
+
+    @classmethod
+    def _decrypt_credentials(
+        cls,
+        encrypted_data: str,
+        salt: str,
+        master_key: str,
+    ) -> dict[str, Any]:
+        """Decrypt credentials using CredentialEncryption-compatible AES-GCM."""
+        if not encrypted_data:
+            raise ValueError("Encrypted credentials are required")
+        if not salt:
+            raise ValueError("Credential encryption salt (contextData) is required")
+        if not master_key:
+            raise ValueError("Credential encryption master key is required")
+
+        combined = base64.b64decode(encrypted_data, validate=True)
+        salt_bytes = base64.b64decode(salt, validate=True)
+
+        if len(salt_bytes) != 16:
+            raise ValueError("Invalid credential salt length")
+        if len(combined) < 12 + 16:
+            raise ValueError("Invalid encrypted credential data")
+
+        kdf = hashlib.pbkdf2_hmac(
+            "sha256",
+            master_key.encode("utf-8"),
+            salt_bytes,
+            600_000,
+            dklen=32,
+        )
+        plaintext = AESGCM(kdf).decrypt(
+            combined[:12],
+            combined[12:],
+            None,
+        )
+        credentials = json.loads(plaintext.decode("utf-8"))
+        if not isinstance(credentials, dict):
+            raise ValueError("Decrypted credentials must be a dictionary")
+        return credentials
+
+    def _credentials_from_query(self, query: dict[str, Any]) -> dict[str, Any]:
+        """Decrypt Control Tower query credentials and map them to FTP config."""
+        if not isinstance(query, dict):
+            raise ValueError("query must be a dictionary")
+
+        encrypted_credentials = query.get("credentials")
+        context_data = query.get("contextData")
+        decrypted = self._decrypt_credentials(
+            encrypted_data=encrypted_credentials,
+            salt=context_data,
+            master_key=self._master_key,
+        )
+
+        self.query_context = {
+            key: query.get(key)
+            for key in (
+                "accountId", "userId", "locationId", "clientId",
+                "jobId", "jobState", "controlUrl", "apiToken",
+            )
+            if key in query
+        }
+
+        # Accept the credential field names emitted by the encryption service.
+        return {
+            "protocol": decrypted.get("protocol", "ftp"),
+            "host": decrypted.get("host"),
+            "port": decrypted.get("port", 21),
+            "username": decrypted.get("username"),
+            "password": decrypted.get("password"),
+            "remote_directory": decrypted.get(
+                "remoteDirectory", decrypted.get("remote_directory")
+            ),
+            "local_path": decrypted.get("localPath", decrypted.get("local_path")),
+            "passive": decrypted.get("passive", True),
+            "encoding": decrypted.get("encoding", "utf-8"),
+            "timeout": decrypted.get("timeout", self.CONNECTION_TIMEOUT),
+        }
+
+    def _apply_query_credentials(self, query: dict[str, Any]) -> None:
+        """Apply decrypted query credentials for this operation."""
+        query_config = self._credentials_from_query(query)
+        merged = {
+            **self.config,
+            **query_config,
+        }
+        self.config = self._validate_and_build_config(merged)
 
     # ---------------------------------------------------------
     # ASYNC EXECUTOR
@@ -113,6 +246,13 @@ class FTPHandler(BaseHandler):
 
     def _connect(self) -> ftplib.FTP:
         """Connect, authenticate, and enable configured passive mode."""
+        if not self.config.get("host"):
+            raise ValueError("FTP host is required")
+        if not self.config.get("username"):
+            raise ValueError("FTP username is required")
+        if not self.config.get("password"):
+            raise ValueError("FTP password is required")
+
         ftp = ftplib.FTP(encoding=self.config["encoding"])
         try:
             ftp.connect(
@@ -757,23 +897,25 @@ class FTPHandler(BaseHandler):
     def _validate_cursor(
         cls,
         cursor: dict[str, Any] | None,
-    ) -> tuple[float, str] | None:
-        """Validate Controller Tower cursor fields."""
+    ) -> tuple[float, str | None] | None:
+        """Validate Controller cursor data.
+
+        None means the first run and triggers a full scan. Once an object is
+        supplied, both keys must exist; lastFilePath may explicitly be null.
+        """
         if cursor is None:
             return None
         if not isinstance(cursor, dict):
-            raise ValueError("cursor must be a dictionary")
-        if "lastCheckedAt" not in cursor:
-            raise ValueError("cursor.lastCheckedAt is required")
-        if "lastFilePath" not in cursor:
-            raise ValueError("cursor.lastFilePath is required")
+            raise ValueError("cursorData must be a dictionary or null")
+        if "lastCheckedAt" not in cursor or "lastFilePath" not in cursor:
+            raise ValueError(
+                "cursorData must contain both lastCheckedAt and lastFilePath"
+            )
 
         timestamp = cls._iso_to_timestamp(cursor["lastCheckedAt"])
         last_file_path = cursor["lastFilePath"]
-        if last_file_path is None:
-            last_file_path = ""
-        if not isinstance(last_file_path, str):
-            raise ValueError("cursor.lastFilePath must be a string or null")
+        if last_file_path is not None and not isinstance(last_file_path, str):
+            raise ValueError("cursorData.lastFilePath must be a string or null")
         return timestamp, last_file_path
 
     # ---------------------------------------------------------
@@ -881,8 +1023,37 @@ class FTPHandler(BaseHandler):
         self,
         batch_size: int = 100,
         cursor: dict[str, Any] | None = None,
+        query: dict[str, Any] | None = None,
     ):
-        """Recursively scan FTP files and return one cursor-based batch."""
+        """Recursively scan FTP files and return one cursor-based batch.
+
+        query carries encrypted Control Tower credentials and jobInfo.cursorData.
+        """
+        if query is not None:
+            try:
+                self._apply_query_credentials(query)
+            except Exception as exc:
+                status_code, reason = self._get_failure_details(exc)
+                return self._build_response(
+                    files=[],
+                    cursor_data=((query.get("jobInfo") or {}).get("cursorData")
+                                 if isinstance(query, dict) else cursor),
+                    status="FAILED",
+                    status_code=status_code,
+                    reason=reason,
+                    total_files_scanned=None,
+                    remaining_files=None,
+                    batch_count=0,
+                    scan_metadata={"batch_size": batch_size, "cursor": cursor},
+                )
+
+            if cursor is None:
+                job_info = query.get("jobInfo") or {}
+                cursor = job_info.get("cursorData")
+                self.query_cursor_data = cursor
+        elif cursor is None:
+            cursor = self.query_cursor_data
+
         root_path = self.config["remote_directory"]
         host = self.config["host"]
 
@@ -903,10 +1074,21 @@ class FTPHandler(BaseHandler):
                 all_files.sort(key=lambda item: (item["modifiedTime"], item["remotePath"]))
 
                 if cursor_key is not None:
-                    remaining_files = [
-                        file for file in all_files
-                        if (file["modifiedTime"], file["remotePath"]) > cursor_key
-                    ]
+                    cursor_timestamp, cursor_path = cursor_key
+                    if cursor_path is None:
+                        # Controller supplied a timestamp checkpoint without a
+                        # path: only strictly newer files are eligible.
+                        remaining_files = [
+                            file for file in all_files
+                            if file["modifiedTime"] > cursor_timestamp
+                        ]
+                    else:
+                        # Preserve batch pagination for files sharing a timestamp.
+                        remaining_files = [
+                            file for file in all_files
+                            if (file["modifiedTime"], file["remotePath"])
+                            > (cursor_timestamp, cursor_path)
+                        ]
                 else:
                     remaining_files = all_files
 
