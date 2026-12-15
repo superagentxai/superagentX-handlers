@@ -14,12 +14,15 @@ class FrameworkRouter:
         if framework == "sklearn":
             from superagentx_handlers.ml.sklearn_runner import SklearnRunner
             return SklearnRunner()
+        if framework == "onnx":
+            from superagentx_handlers.ml.onnx_runner import OnnxRunner
+            return OnnxRunner()
         # if framework == "tensorflow":
         #     return TensorFlowRunner()
         # if framework == "spacy":
         #     return SpaCyRunner()
         raise ValueError(f"Unsupported framework: '{framework}'. "
-            f"Supported options: huggingface, sklearn")
+            f"Supported options: huggingface, sklearn, onnx")
 
 class UniversalMLHandler(BaseHandler):
     """
@@ -57,11 +60,11 @@ class UniversalMLHandler(BaseHandler):
         Run inference using any ML framework.
 
         Args:
-            framework:    huggingface | sklearn
+            framework:    huggingface | sklearn | onnx
             task:         task name (HuggingFace only)
             model_name:   model identifier (HuggingFace only)
-            model_path:   path to model file (sklearn only)
-            inputs:       input data (array-like for sklearn, text/dict for HF)
+            model_path:   path to model file (sklearn: .joblib/.pkl, onnx: .onnx)
+            inputs:       input data (array-like for sklearn/onnx, text/dict for HF)
             device:       cpu | gpu
             parameters:   inference parameters (e.g. {"method": "predict"})
             optimization: fp16, quantization, compile, etc. (HuggingFace only)
@@ -82,7 +85,7 @@ class UniversalMLHandler(BaseHandler):
                 "model_name": model_name,
             })
 
-        elif framework == "sklearn":
+        elif framework in ("sklearn", "onnx"):
             config.update({
                 "model_path": model_path,
             })
