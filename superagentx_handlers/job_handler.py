@@ -235,6 +235,40 @@ class JobCustomHandler(BaseHandler):
     # FILE METADATA
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _control_tower_file_path(
+        remote_path: str,
+        credentials: dict[str, Any],
+        *,
+        filename: str | None = None,
+    ) -> str | None:
+        """
+        Strip credentials.remoteDirectory from remotePath for CT.
+
+        Example:
+          remoteDirectory=/srv/ftp/ftpuser/upload
+          remotePath=/srv/ftp/ftpuser/upload/reports/file1.txt
+          → reports/file1.txt
+        """
+        from local_agent.paths import relative_path_under_remote_directory
+
+        remote_directory = credentials.get("remoteDirectory") or credentials.get(
+            "remote_directory"
+        )
+        if not isinstance(remote_directory, str) or not remote_directory.strip():
+            return None
+        if not isinstance(remote_path, str) or not remote_path.strip():
+            return None
+        # Absolute remote paths under remoteDirectory → relative path.
+        if remote_path.startswith("/") or remote_directory.strip().startswith("/"):
+            return relative_path_under_remote_directory(
+                remote_path,
+                remote_directory,
+                filename=filename,
+            )
+        # Cloud ids / non-hierarchical paths: keep as-is when not under a dir.
+        return None
+
     def _build_file_metadata(
         self,
         files: list[dict[str, Any]],
@@ -278,12 +312,21 @@ class JobCustomHandler(BaseHandler):
                     f"{filename}"
                 )
 
+            control_tower_path = file_item.get("controlTowerFilePath")
+            if not control_tower_path:
+                control_tower_path = self._control_tower_file_path(
+                    str(remote_path),
+                    credentials,
+                    filename=str(filename) if filename else None,
+                )
+
             batch_metadata.append(
                 {
                     "runId": self._generate_run_id(),
                     "filename": filename,
                     "localPath": file_item.get("localPath") or local_path,
                     "remotePath": remote_path,
+                    "controlTowerFilePath": control_tower_path,
                     "size": file_item.get("size"),
                     "modifiedTime": file_item.get("modifiedTime"),
                 }
