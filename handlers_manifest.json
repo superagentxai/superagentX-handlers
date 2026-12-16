@@ -3394,6 +3394,29 @@
     ]
   },
   {
+    "module": "superagentx_handlers.knowledge.knowledge_handler",
+    "className": "KnowledgeHandler",
+    "srcPath": "superagentx_handlers.knowledge",
+    "constructorArgs": [
+      "source_ids",
+      "top_k",
+      "min_score",
+      "account_id",
+      "store",
+      "embedder"
+    ],
+    "tools": [
+      {
+        "name": "search",
+        "params": [
+          "query",
+          "top_k",
+          "min_score"
+        ]
+      }
+    ]
+  },
+  {
     "module": "superagentx_handlers.linkedin",
     "className": "LinkedInHandler",
     "srcPath": "superagentx_handlers.linkedin",
