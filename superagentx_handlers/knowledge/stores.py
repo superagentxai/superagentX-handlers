@@ -31,7 +31,7 @@ class StoreConfig:
     host: str | None = None
     port: int | None = None
     token: str | None = field(default=None, repr=False)
-    use_ssl: bool = False
+    use_ssl: bool = True
 
 
 class KnowledgeStore(Protocol):
@@ -79,9 +79,13 @@ class ChromaKnowledgeStore:
         client = self._get_client()
         try:
             col = await sync_to_async(client.get_collection, name=collection)
-        except Exception:  # missing collection = nothing ingested yet for this tenant
-            logger.info("Knowledge collection not found; treating as no results")
-            return []
+        except Exception as ex:
+            # Only a missing collection (nothing ingested yet) means "no results"; anything else
+            # (auth, network) is a real failure and is raised to the handler.
+            if "does not exist" in str(ex).lower() or type(ex).__name__ in ("NotFoundError", "InvalidCollectionException"):
+                logger.info("Knowledge collection not found; treating as no results")
+                return []
+            raise
         where = {"$and": [{"accountId": account_id}, {"sourceId": {"$in": list(source_ids)}}]}
         res = await sync_to_async(
             col.query,
@@ -148,7 +152,7 @@ class OpenSearchKnowledgeStore:
         try:
             res = await client.search(index=collection, body=body)
         except Exception as ex:
-            if "index_not_found" in str(ex):
+            if type(ex).__name__ == "NotFoundError" or "index_not_found" in str(ex):
                 logger.info("Knowledge index not found; treating as no results")
                 return []
             raise

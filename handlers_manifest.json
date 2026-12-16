@@ -3401,9 +3401,7 @@
       "source_ids",
       "top_k",
       "min_score",
-      "account_id",
-      "store",
-      "embedder"
+      "account_id"
     ],
     "tools": [
       {
