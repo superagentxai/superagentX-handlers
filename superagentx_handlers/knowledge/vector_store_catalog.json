@@ -1,0 +1,1852 @@
+{
+ "version": 1,
+ "chunking": {
+  "fields": [
+   {
+    "key": "strategy",
+    "label": "Chunking strategy",
+    "type": "select",
+    "default": "recursive",
+    "options": [
+     {
+      "value": "fixed",
+      "label": "Fixed size (tokens)"
+     },
+     {
+      "value": "recursive",
+      "label": "Recursive by separators"
+     },
+     {
+      "value": "sentence",
+      "label": "By sentence"
+     },
+     {
+      "value": "paragraph",
+      "label": "By paragraph"
+     },
+     {
+      "value": "markdown",
+      "label": "By Markdown heading"
+     },
+     {
+      "value": "page",
+      "label": "One chunk per PDF page"
+     }
+    ]
+   },
+   {
+    "key": "chunk_size",
+    "label": "Chunk size (tokens)",
+    "type": "int",
+    "default": 512,
+    "min": 64,
+    "max": 8192,
+    "showIf": {
+     "strategy": [
+      "fixed",
+      "recursive",
+      "sentence",
+      "paragraph",
+      "markdown"
+     ]
+    }
+   },
+   {
+    "key": "chunk_overlap",
+    "label": "Overlap (tokens)",
+    "type": "int",
+    "default": 64,
+    "help": "Must be smaller than the chunk size.",
+    "min": 0,
+    "max": 2048,
+    "showIf": {
+     "strategy": [
+      "fixed",
+      "recursive",
+      "sentence",
+      "paragraph",
+      "markdown"
+     ]
+    }
+   },
+   {
+    "key": "min_chunk_size",
+    "label": "Minimum chunk size (tokens)",
+    "type": "int",
+    "default": 32,
+    "help": "Smaller pieces are merged into their neighbour.",
+    "min": 1,
+    "max": 2048
+   },
+   {
+    "key": "separators",
+    "label": "Separators (recursive)",
+    "type": "text",
+    "default": "\\n\\n,\\n,. , ",
+    "help": "Comma-separated, tried in order. \\n is a line break.",
+    "showIf": {
+     "strategy": "recursive"
+    }
+   },
+   {
+    "key": "keep_tables",
+    "label": "Keep tables whole",
+    "type": "bool",
+    "default": true
+   },
+   {
+    "key": "include_page",
+    "label": "Record page number",
+    "type": "bool",
+    "default": true
+   },
+   {
+    "key": "include_heading",
+    "label": "Record section heading",
+    "type": "bool",
+    "default": true
+   }
+  ]
+ },
+ "embedding": {
+  "fields": [
+   {
+    "key": "embed_type",
+    "label": "Embedding provider",
+    "type": "select",
+    "default": "openai",
+    "options": [
+     {
+      "value": "openai",
+      "label": "OpenAI"
+     },
+     {
+      "value": "azure-openai",
+      "label": "Azure OpenAI"
+     },
+     {
+      "value": "gemini",
+      "label": "Google Gemini"
+     },
+     {
+      "value": "bedrock",
+      "label": "AWS Bedrock"
+     },
+     {
+      "value": "ollama",
+      "label": "Ollama"
+     }
+    ]
+   },
+   {
+    "key": "embed_model",
+    "label": "Embedding model",
+    "type": "string",
+    "default": "text-embedding-3-small",
+    "help": "Examples: text-embedding-3-small (1536), gemini-embedding-001 (3072), amazon.titan-embed-text-v2:0 (1024).",
+    "required": true
+   },
+   {
+    "key": "dimensions",
+    "label": "Dimensions",
+    "type": "int",
+    "default": 1536,
+    "help": "Must match the model's output size.",
+    "min": 8,
+    "max": 8192,
+    "required": true
+   },
+   {
+    "key": "batch_size",
+    "label": "Embedding batch size",
+    "type": "int",
+    "default": 64,
+    "min": 1,
+    "max": 2048
+   }
+  ]
+ },
+ "search": {
+  "fields": [
+   {
+    "key": "search_mode",
+    "label": "Search mode",
+    "type": "select",
+    "default": "vector",
+    "options": [
+     {
+      "value": "vector",
+      "label": "Vector (semantic)"
+     },
+     {
+      "value": "keyword",
+      "label": "Keyword (BM25)"
+     },
+     {
+      "value": "hybrid",
+      "label": "Hybrid (vector + keyword)"
+     }
+    ]
+   },
+   {
+    "key": "top_k",
+    "label": "Passages returned (top_k)",
+    "type": "int",
+    "default": 4,
+    "min": 1,
+    "max": 20
+   },
+   {
+    "key": "min_score",
+    "label": "Minimum score",
+    "type": "float",
+    "help": "Leave empty for no threshold. Vector scores are 0 to 1.",
+    "min": 0,
+    "max": 1,
+    "step": 0.01
+   },
+   {
+    "key": "fusion",
+    "label": "Hybrid fusion",
+    "type": "select",
+    "default": "rrf",
+    "options": [
+     {
+      "value": "rrf",
+      "label": "Reciprocal rank fusion"
+     },
+     {
+      "value": "weighted",
+      "label": "Weighted (alpha)"
+     }
+    ],
+    "showIf": {
+     "search_mode": "hybrid"
+    }
+   },
+   {
+    "key": "hybrid_alpha",
+    "label": "Vector weight (alpha)",
+    "type": "float",
+    "default": 0.5,
+    "help": "1 = vector only, 0 = keyword only.",
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "showIf": {
+     "search_mode": "hybrid",
+     "fusion": "weighted"
+    }
+   },
+   {
+    "key": "rrf_k",
+    "label": "RRF k",
+    "type": "int",
+    "default": 60,
+    "min": 1,
+    "max": 1000,
+    "showIf": {
+     "search_mode": "hybrid",
+     "fusion": "rrf"
+    }
+   },
+   {
+    "key": "mmr",
+    "label": "Diversify results (MMR)",
+    "type": "bool",
+    "default": false
+   },
+   {
+    "key": "mmr_lambda",
+    "label": "MMR lambda",
+    "type": "float",
+    "default": 0.5,
+    "help": "1 = relevance only, 0 = diversity only.",
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "showIf": {
+     "mmr": true
+    }
+   },
+   {
+    "key": "fetch_k",
+    "label": "Candidates before MMR (fetch_k)",
+    "type": "int",
+    "default": 20,
+    "min": 1,
+    "max": 200,
+    "showIf": {
+     "mmr": true
+    }
+   },
+   {
+    "key": "filter_titles",
+    "label": "Only these document titles",
+    "type": "text",
+    "help": "Comma-separated; empty = all."
+   },
+   {
+    "key": "filter_tags",
+    "label": "Only these tags",
+    "type": "text",
+    "help": "Comma-separated; empty = all."
+   }
+  ]
+ },
+ "stores": [
+  {
+   "type": "chroma",
+   "label": "Chroma",
+   "tier": 1,
+   "extra": "chroma",
+   "keyword": false,
+   "hybrid": false,
+   "unsupported": {
+    "search_mode.keyword": "Chroma has no keyword (BM25) search.",
+    "search_mode.hybrid": "Chroma has no keyword search to combine."
+   },
+   "connection": {
+    "fields": [
+     {
+      "key": "host",
+      "label": "Host",
+      "type": "string",
+      "default": "localhost",
+      "required": true
+     },
+     {
+      "key": "port",
+      "label": "Port",
+      "type": "int",
+      "default": 8000,
+      "min": 1,
+      "max": 65535
+     },
+     {
+      "key": "use_ssl",
+      "label": "Use TLS",
+      "type": "bool",
+      "default": true
+     },
+     {
+      "key": "token",
+      "label": "Auth token",
+      "type": "secret"
+     },
+     {
+      "key": "tenant",
+      "label": "Tenant",
+      "type": "string",
+      "default": "default_tenant"
+     },
+     {
+      "key": "database",
+      "label": "Database",
+      "type": "string",
+      "default": "default_database"
+     }
+    ]
+   },
+   "index": {
+    "fields": [
+     {
+      "key": "metric",
+      "label": "Distance",
+      "type": "select",
+      "default": "cosine",
+      "help": "Fixed when the index is created; changing it re-ingests all documents.",
+      "options": [
+       {
+        "value": "cosine",
+        "label": "Cosine"
+       },
+       {
+        "value": "dot",
+        "label": "Dot product"
+       },
+       {
+        "value": "l2",
+        "label": "Euclidean (L2)"
+       }
+      ]
+     },
+     {
+      "key": "index_type",
+      "label": "Index type",
+      "type": "select",
+      "default": "hnsw",
+      "options": [
+       {
+        "value": "hnsw",
+        "label": "HNSW"
+       }
+      ]
+     },
+     {
+      "key": "hnsw_m",
+      "label": "HNSW m (links per node)",
+      "type": "int",
+      "default": 16,
+      "min": 4,
+      "max": 128,
+      "showIf": {
+       "index_type": "hnsw"
+      }
+     },
+     {
+      "key": "hnsw_ef_construction",
+      "label": "HNSW ef_construction",
+      "type": "int",
+      "default": 100,
+      "min": 16,
+      "max": 2048,
+      "showIf": {
+       "index_type": "hnsw"
+      }
+     },
+     {
+      "key": "hnsw_ef_search_default",
+      "label": "HNSW ef_search (index default)",
+      "type": "int",
+      "default": 100,
+      "min": 1,
+      "max": 4096
+     }
+    ]
+   },
+   "searchParams": {
+    "fields": []
+   }
+  },
+  {
+   "type": "qdrant",
+   "label": "Qdrant",
+   "tier": 1,
+   "extra": "qdrant",
+   "keyword": true,
+   "hybrid": true,
+   "connection": {
+    "fields": [
+     {
+      "key": "url",
+      "label": "URL",
+      "type": "string",
+      "default": "http://localhost:6333",
+      "help": "REST URL, for example https://xyz.cloud.qdrant.io:6333",
+      "required": true
+     },
+     {
+      "key": "api_key",
+      "label": "API key",
+      "type": "secret"
+     },
+     {
+      "key": "prefer_grpc",
+      "label": "Use gRPC",
+      "type": "bool",
+      "default": false
+     },
+     {
+      "key": "grpc_port",
+      "label": "gRPC port",
+      "type": "int",
+      "default": 6334,
+      "min": 1,
+      "max": 65535,
+      "showIf": {
+       "prefer_grpc": true
+      }
+     },
+     {
+      "key": "timeout",
+      "label": "Timeout (seconds)",
+      "type": "int",
+      "default": 30,
+      "min": 1,
+      "max": 600
+     }
+    ]
+   },
+   "index": {
+    "fields": [
+     {
+      "key": "metric",
+      "label": "Distance",
+      "type": "select",
+      "default": "cosine",
+      "help": "Fixed when the index is created; changing it re-ingests all documents.",
+      "options": [
+       {
+        "value": "cosine",
+        "label": "Cosine"
+       },
+       {
+        "value": "dot",
+        "label": "Dot product"
+       },
+       {
+        "value": "l2",
+        "label": "Euclidean (L2)"
+       }
+      ]
+     },
+     {
+      "key": "index_type",
+      "label": "Index type",
+      "type": "select",
+      "default": "hnsw",
+      "options": [
+       {
+        "value": "hnsw",
+        "label": "HNSW"
+       }
+      ]
+     },
+     {
+      "key": "hnsw_m",
+      "label": "HNSW m (links per node)",
+      "type": "int",
+      "default": 16,
+      "min": 4,
+      "max": 128,
+      "showIf": {
+       "index_type": "hnsw"
+      }
+     },
+     {
+      "key": "hnsw_ef_construction",
+      "label": "HNSW ef_construction",
+      "type": "int",
+      "default": 100,
+      "min": 16,
+      "max": 2048,
+      "showIf": {
+       "index_type": "hnsw"
+      }
+     },
+     {
+      "key": "on_disk",
+      "label": "Store vectors on disk",
+      "type": "bool",
+      "default": false
+     },
+     {
+      "key": "quantization",
+      "label": "Quantization",
+      "type": "select",
+      "default": "none",
+      "options": [
+       {
+        "value": "none",
+        "label": "None"
+       },
+       {
+        "value": "scalar",
+        "label": "Scalar (int8)"
+       },
+       {
+        "value": "product",
+        "label": "Product"
+       },
+       {
+        "value": "binary",
+        "label": "Binary"
+       }
+      ]
+     },
+     {
+      "key": "shard_number",
+      "label": "Shards",
+      "type": "int",
+      "default": 1,
+      "min": 1,
+      "max": 64
+     },
+     {
+      "key": "replication_factor",
+      "label": "Replicas",
+      "type": "int",
+      "default": 1,
+      "min": 1,
+      "max": 10
+     },
+     {
+      "key": "sparse_bm25",
+      "label": "Keyword vectors (BM25 sparse)",
+      "type": "bool",
+      "default": true,
+      "help": "Needed for keyword and hybrid search."
+     }
+    ]
+   },
+   "searchParams": {
+    "fields": [
+     {
+      "key": "hnsw_ef",
+      "label": "HNSW ef (search breadth)",
+      "type": "int",
+      "default": 128,
+      "help": "Higher is more accurate and slower.",
+      "min": 1,
+      "max": 4096
+     },
+     {
+      "key": "exact",
+      "label": "Exact search (no index)",
+      "type": "bool",
+      "default": false
+     },
+     {
+      "key": "quantization_rescore",
+      "label": "Rescore with full vectors",
+      "type": "bool",
+      "default": true
+     }
+    ]
+   }
+  },
+  {
+   "type": "pgvector",
+   "label": "PgVector",
+   "tier": 1,
+   "extra": "pgvector",
+   "keyword": true,
+   "hybrid": true,
+   "connection": {
+    "fields": [
+     {
+      "key": "host",
+      "label": "Host",
+      "type": "string",
+      "default": "localhost",
+      "required": true
+     },
+     {
+      "key": "port",
+      "label": "Port",
+      "type": "int",
+      "default": 5432,
+      "min": 1,
+      "max": 65535
+     },
+     {
+      "key": "database",
+      "label": "Database",
+      "type": "string",
+      "default": "postgres",
+      "required": true
+     },
+     {
+      "key": "user",
+      "label": "User",
+      "type": "string",
+      "default": "postgres",
+      "required": true
+     },
+     {
+      "key": "password",
+      "label": "Password",
+      "type": "secret"
+     },
+     {
+      "key": "schema",
+      "label": "Schema",
+      "type": "string",
+      "default": "public"
+     },
+     {
+      "key": "sslmode",
+      "label": "SSL mode",
+      "type": "select",
+      "default": "prefer",
+      "options": [
+       {
+        "value": "disable",
+        "label": "disable"
+       },
+       {
+        "value": "prefer",
+        "label": "prefer"
+       },
+       {
+        "value": "require",
+        "label": "require"
+       },
+       {
+        "value": "verify-full",
+        "label": "verify-full"
+       }
+      ]
+     }
+    ]
+   },
+   "index": {
+    "fields": [
+     {
+      "key": "metric",
+      "label": "Distance",
+      "type": "select",
+      "default": "cosine",
+      "help": "Fixed when the index is created; changing it re-ingests all documents.",
+      "options": [
+       {
+        "value": "cosine",
+        "label": "Cosine"
+       },
+       {
+        "value": "dot",
+        "label": "Dot product"
+       },
+       {
+        "value": "l2",
+        "label": "Euclidean (L2)"
+       }
+      ]
+     },
+     {
+      "key": "index_type",
+      "label": "Index type",
+      "type": "select",
+      "default": "hnsw",
+      "options": [
+       {
+        "value": "hnsw",
+        "label": "HNSW"
+       },
+       {
+        "value": "ivfflat",
+        "label": "IVFFlat"
+       },
+       {
+        "value": "flat",
+        "label": "None (exact)"
+       }
+      ]
+     },
+     {
+      "key": "hnsw_m",
+      "label": "HNSW m (links per node)",
+      "type": "int",
+      "default": 16,
+      "min": 4,
+      "max": 128,
+      "showIf": {
+       "index_type": "hnsw"
+      }
+     },
+     {
+      "key": "hnsw_ef_construction",
+      "label": "HNSW ef_construction",
+      "type": "int",
+      "default": 64,
+      "min": 16,
+      "max": 2048,
+      "showIf": {
+       "index_type": "hnsw"
+      }
+     },
+     {
+      "key": "ivf_lists",
+      "label": "IVFFlat lists",
+      "type": "int",
+      "default": 100,
+      "min": 1,
+      "max": 32768,
+      "showIf": {
+       "index_type": "ivfflat"
+      }
+     },
+     {
+      "key": "text_search_config",
+      "label": "Full-text language",
+      "type": "string",
+      "default": "english",
+      "help": "Postgres text search configuration for keyword search."
+     }
+    ]
+   },
+   "searchParams": {
+    "fields": [
+     {
+      "key": "hnsw_ef",
+      "label": "hnsw.ef_search",
+      "type": "int",
+      "default": 40,
+      "min": 1,
+      "max": 1000
+     },
+     {
+      "key": "ivf_probes",
+      "label": "ivfflat.probes",
+      "type": "int",
+      "default": 10,
+      "min": 1,
+      "max": 32768
+     }
+    ]
+   }
+  },
+  {
+   "type": "opensearch",
+   "label": "OpenSearch",
+   "tier": 1,
+   "extra": "opensearch",
+   "keyword": true,
+   "hybrid": true,
+   "connection": {
+    "fields": [
+     {
+      "key": "host",
+      "label": "Host",
+      "type": "string",
+      "default": "localhost",
+      "required": true
+     },
+     {
+      "key": "port",
+      "label": "Port",
+      "type": "int",
+      "default": 9200,
+      "min": 1,
+      "max": 65535
+     },
+     {
+      "key": "use_ssl",
+      "label": "Use TLS",
+      "type": "bool",
+      "default": true
+     },
+     {
+      "key": "verify_certs",
+      "label": "Verify certificates",
+      "type": "bool",
+      "default": true
+     },
+     {
+      "key": "username",
+      "label": "Username",
+      "type": "string"
+     },
+     {
+      "key": "password",
+      "label": "Password",
+      "type": "secret"
+     },
+     {
+      "key": "token",
+      "label": "Bearer token",
+      "type": "secret"
+     }
+    ]
+   },
+   "index": {
+    "fields": [
+     {
+      "key": "metric",
+      "label": "Distance",
+      "type": "select",
+      "default": "cosine",
+      "help": "Fixed when the index is created; changing it re-ingests all documents.",
+      "options": [
+       {
+        "value": "cosine",
+        "label": "Cosine"
+       },
+       {
+        "value": "dot",
+        "label": "Dot product"
+       },
+       {
+        "value": "l2",
+        "label": "Euclidean (L2)"
+       }
+      ]
+     },
+     {
+      "key": "engine",
+      "label": "k-NN engine",
+      "type": "select",
+      "default": "lucene",
+      "options": [
+       {
+        "value": "lucene",
+        "label": "Lucene"
+       },
+       {
+        "value": "faiss",
+        "label": "FAISS"
+       },
+       {
+        "value": "nmslib",
+        "label": "NMSLIB"
+       }
+      ]
+     },
+     {
+      "key": "index_type",
+      "label": "Index type",
+      "type": "select",
+      "default": "hnsw",
+      "options": [
+       {
+        "value": "hnsw",
+        "label": "HNSW"
+       },
+       {
+        "value": "ivf",
+        "label": "IVF (faiss)"
+       }
+      ]
+     },
+     {
+      "key": "hnsw_m",
+      "label": "HNSW m (links per node)",
+      "type": "int",
+      "default": 16,
+      "min": 4,
+      "max": 128,
+      "showIf": {
+       "index_type": "hnsw"
+      }
+     },
+     {
+      "key": "hnsw_ef_construction",
+      "label": "HNSW ef_construction",
+      "type": "int",
+      "default": 128,
+      "min": 16,
+      "max": 2048,
+      "showIf": {
+       "index_type": "hnsw"
+      }
+     },
+     {
+      "key": "ivf_nlist",
+      "label": "IVF nlist",
+      "type": "int",
+      "default": 128,
+      "min": 1,
+      "max": 65536,
+      "showIf": {
+       "index_type": "ivf"
+      }
+     },
+     {
+      "key": "shards",
+      "label": "Shards",
+      "type": "int",
+      "default": 1,
+      "min": 1,
+      "max": 64
+     },
+     {
+      "key": "replicas",
+      "label": "Replicas",
+      "type": "int",
+      "default": 1,
+      "min": 0,
+      "max": 10
+     }
+    ]
+   },
+   "searchParams": {
+    "fields": [
+     {
+      "key": "hnsw_ef",
+      "label": "HNSW ef (search breadth)",
+      "type": "int",
+      "default": 100,
+      "help": "Higher is more accurate and slower.",
+      "min": 1,
+      "max": 4096
+     },
+     {
+      "key": "ivf_nprobes",
+      "label": "IVF nprobes",
+      "type": "int",
+      "default": 8,
+      "min": 1,
+      "max": 65536
+     }
+    ]
+   }
+  },
+  {
+   "type": "elasticsearch",
+   "label": "Elasticsearch",
+   "tier": 1,
+   "extra": "elasticsearch",
+   "keyword": true,
+   "hybrid": true,
+   "connection": {
+    "fields": [
+     {
+      "key": "url",
+      "label": "URL",
+      "type": "string",
+      "default": "http://localhost:9200",
+      "required": true
+     },
+     {
+      "key": "cloud_id",
+      "label": "Elastic Cloud ID",
+      "type": "string"
+     },
+     {
+      "key": "api_key",
+      "label": "API key",
+      "type": "secret"
+     },
+     {
+      "key": "username",
+      "label": "Username",
+      "type": "string"
+     },
+     {
+      "key": "password",
+      "label": "Password",
+      "type": "secret"
+     },
+     {
+      "key": "verify_certs",
+      "label": "Verify certificates",
+      "type": "bool",
+      "default": true
+     }
+    ]
+   },
+   "index": {
+    "fields": [
+     {
+      "key": "metric",
+      "label": "Similarity",
+      "type": "select",
+      "default": "cosine",
+      "options": [
+       {
+        "value": "cosine",
+        "label": "Cosine"
+       },
+       {
+        "value": "dot_product",
+        "label": "Dot product"
+       },
+       {
+        "value": "l2_norm",
+        "label": "Euclidean (L2)"
+       },
+       {
+        "value": "max_inner_product",
+        "label": "Max inner product"
+       }
+      ]
+     },
+     {
+      "key": "index_type",
+      "label": "Index type",
+      "type": "select",
+      "default": "hnsw",
+      "options": [
+       {
+        "value": "hnsw",
+        "label": "HNSW"
+       },
+       {
+        "value": "int8_hnsw",
+        "label": "HNSW int8"
+       },
+       {
+        "value": "int4_hnsw",
+        "label": "HNSW int4"
+       },
+       {
+        "value": "bbq_hnsw",
+        "label": "HNSW BBQ"
+       },
+       {
+        "value": "flat",
+        "label": "Flat (exact)"
+       }
+      ]
+     },
+     {
+      "key": "hnsw_m",
+      "label": "HNSW m",
+      "type": "int",
+      "default": 16,
+      "min": 4,
+      "max": 128
+     },
+     {
+      "key": "hnsw_ef_construction",
+      "label": "HNSW ef_construction",
+      "type": "int",
+      "default": 100,
+      "min": 16,
+      "max": 2048
+     },
+     {
+      "key": "shards",
+      "label": "Shards",
+      "type": "int",
+      "default": 1,
+      "min": 1,
+      "max": 64
+     },
+     {
+      "key": "replicas",
+      "label": "Replicas",
+      "type": "int",
+      "default": 1,
+      "min": 0,
+      "max": 10
+     }
+    ]
+   },
+   "searchParams": {
+    "fields": [
+     {
+      "key": "num_candidates",
+      "label": "num_candidates",
+      "type": "int",
+      "default": 100,
+      "help": "Candidates per shard before ranking.",
+      "min": 1,
+      "max": 10000
+     }
+    ]
+   }
+  },
+  {
+   "type": "weaviate",
+   "label": "Weaviate",
+   "tier": 1,
+   "extra": "weaviate",
+   "keyword": true,
+   "hybrid": true,
+   "connection": {
+    "fields": [
+     {
+      "key": "url",
+      "label": "URL",
+      "type": "string",
+      "default": "http://localhost:8080",
+      "required": true
+     },
+     {
+      "key": "grpc_port",
+      "label": "gRPC port",
+      "type": "int",
+      "default": 50051,
+      "min": 1,
+      "max": 65535
+     },
+     {
+      "key": "api_key",
+      "label": "API key",
+      "type": "secret"
+     },
+     {
+      "key": "timeout",
+      "label": "Timeout (seconds)",
+      "type": "int",
+      "default": 30,
+      "min": 1,
+      "max": 600
+     }
+    ]
+   },
+   "index": {
+    "fields": [
+     {
+      "key": "metric",
+      "label": "Distance",
+      "type": "select",
+      "default": "cosine",
+      "options": [
+       {
+        "value": "cosine",
+        "label": "Cosine"
+       },
+       {
+        "value": "dot",
+        "label": "Dot product"
+       },
+       {
+        "value": "l2-squared",
+        "label": "Euclidean squared"
+       },
+       {
+        "value": "hamming",
+        "label": "Hamming"
+       },
+       {
+        "value": "manhattan",
+        "label": "Manhattan"
+       }
+      ]
+     },
+     {
+      "key": "index_type",
+      "label": "Index type",
+      "type": "select",
+      "default": "hnsw",
+      "options": [
+       {
+        "value": "hnsw",
+        "label": "HNSW"
+       },
+       {
+        "value": "flat",
+        "label": "Flat"
+       },
+       {
+        "value": "dynamic",
+        "label": "Dynamic"
+       }
+      ]
+     },
+     {
+      "key": "hnsw_m",
+      "label": "maxConnections",
+      "type": "int",
+      "default": 32,
+      "min": 4,
+      "max": 128
+     },
+     {
+      "key": "hnsw_ef_construction",
+      "label": "efConstruction",
+      "type": "int",
+      "default": 128,
+      "min": 16,
+      "max": 2048
+     },
+     {
+      "key": "quantization",
+      "label": "Compression",
+      "type": "select",
+      "default": "none",
+      "options": [
+       {
+        "value": "none",
+        "label": "None"
+       },
+       {
+        "value": "pq",
+        "label": "Product (PQ)"
+       },
+       {
+        "value": "bq",
+        "label": "Binary (BQ)"
+       },
+       {
+        "value": "sq",
+        "label": "Scalar (SQ)"
+       }
+      ]
+     },
+     {
+      "key": "replicas",
+      "label": "Replicas",
+      "type": "int",
+      "default": 1,
+      "min": 1,
+      "max": 10
+     }
+    ]
+   },
+   "searchParams": {
+    "fields": [
+     {
+      "key": "hnsw_ef",
+      "label": "HNSW ef (search breadth)",
+      "type": "int",
+      "default": -1,
+      "help": "-1 lets Weaviate choose.",
+      "min": -1,
+      "max": 4096
+     }
+    ]
+   }
+  },
+  {
+   "type": "milvus",
+   "label": "Milvus",
+   "tier": 1,
+   "extra": "milvus",
+   "keyword": true,
+   "hybrid": true,
+   "connection": {
+    "fields": [
+     {
+      "key": "uri",
+      "label": "URI",
+      "type": "string",
+      "default": "http://localhost:19530",
+      "help": "Milvus server or Zilliz Cloud endpoint (http, https, tcp, grpc or grpcs).",
+      "required": true
+     },
+     {
+      "key": "token",
+      "label": "Token",
+      "type": "secret",
+      "help": "user:password or a Zilliz API key."
+     },
+     {
+      "key": "db_name",
+      "label": "Database",
+      "type": "string",
+      "default": "default"
+     }
+    ]
+   },
+   "index": {
+    "fields": [
+     {
+      "key": "metric",
+      "label": "Metric",
+      "type": "select",
+      "default": "COSINE",
+      "options": [
+       {
+        "value": "COSINE",
+        "label": "Cosine"
+       },
+       {
+        "value": "IP",
+        "label": "Inner product"
+       },
+       {
+        "value": "L2",
+        "label": "Euclidean (L2)"
+       }
+      ]
+     },
+     {
+      "key": "index_type",
+      "label": "Index type",
+      "type": "select",
+      "default": "HNSW",
+      "options": [
+       {
+        "value": "HNSW",
+        "label": "HNSW"
+       },
+       {
+        "value": "IVF_FLAT",
+        "label": "IVF_FLAT"
+       },
+       {
+        "value": "IVF_SQ8",
+        "label": "IVF_SQ8"
+       },
+       {
+        "value": "IVF_PQ",
+        "label": "IVF_PQ"
+       },
+       {
+        "value": "DISKANN",
+        "label": "DiskANN"
+       },
+       {
+        "value": "AUTOINDEX",
+        "label": "AUTOINDEX"
+       },
+       {
+        "value": "FLAT",
+        "label": "FLAT"
+       }
+      ]
+     },
+     {
+      "key": "hnsw_m",
+      "label": "HNSW M",
+      "type": "int",
+      "default": 16,
+      "min": 4,
+      "max": 64,
+      "showIf": {
+       "index_type": "HNSW"
+      }
+     },
+     {
+      "key": "hnsw_ef_construction",
+      "label": "HNSW efConstruction",
+      "type": "int",
+      "default": 200,
+      "min": 8,
+      "max": 512,
+      "showIf": {
+       "index_type": "HNSW"
+      }
+     },
+     {
+      "key": "ivf_nlist",
+      "label": "nlist",
+      "type": "int",
+      "default": 1024,
+      "min": 1,
+      "max": 65536,
+      "showIf": {
+       "index_type": [
+        "IVF_FLAT",
+        "IVF_SQ8",
+        "IVF_PQ"
+       ]
+      }
+     },
+     {
+      "key": "pq_m",
+      "label": "PQ m",
+      "type": "int",
+      "default": 16,
+      "min": 1,
+      "max": 256,
+      "showIf": {
+       "index_type": "IVF_PQ"
+      }
+     },
+     {
+      "key": "shards_num",
+      "label": "Shards",
+      "type": "int",
+      "default": 1,
+      "min": 1,
+      "max": 64
+     },
+     {
+      "key": "bm25",
+      "label": "Keyword index (BM25 function)",
+      "type": "bool",
+      "default": true
+     }
+    ]
+   },
+   "searchParams": {
+    "fields": [
+     {
+      "key": "hnsw_ef",
+      "label": "HNSW ef (search breadth)",
+      "type": "int",
+      "default": 64,
+      "help": "Higher is more accurate and slower.",
+      "min": 1,
+      "max": 4096
+     },
+     {
+      "key": "nprobe",
+      "label": "nprobe",
+      "type": "int",
+      "default": 16,
+      "min": 1,
+      "max": 65536
+     },
+     {
+      "key": "consistency_level",
+      "label": "Consistency",
+      "type": "select",
+      "default": "Bounded",
+      "options": [
+       {
+        "value": "Strong",
+        "label": "Strong"
+       },
+       {
+        "value": "Bounded",
+        "label": "Bounded"
+       },
+       {
+        "value": "Session",
+        "label": "Session"
+       },
+       {
+        "value": "Eventually",
+        "label": "Eventually"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "type": "redis",
+   "label": "Redis (Vector)",
+   "tier": 1,
+   "extra": "redis",
+   "keyword": true,
+   "hybrid": true,
+   "connection": {
+    "fields": [
+     {
+      "key": "url",
+      "label": "URL",
+      "type": "string",
+      "default": "redis://localhost:6379",
+      "help": "redis:// or rediss:// for TLS.",
+      "required": true
+     },
+     {
+      "key": "username",
+      "label": "Username",
+      "type": "string"
+     },
+     {
+      "key": "password",
+      "label": "Password",
+      "type": "secret"
+     }
+    ]
+   },
+   "index": {
+    "fields": [
+     {
+      "key": "metric",
+      "label": "Distance",
+      "type": "select",
+      "default": "COSINE",
+      "options": [
+       {
+        "value": "COSINE",
+        "label": "Cosine"
+       },
+       {
+        "value": "IP",
+        "label": "Inner product"
+       },
+       {
+        "value": "L2",
+        "label": "Euclidean (L2)"
+       }
+      ]
+     },
+     {
+      "key": "index_type",
+      "label": "Algorithm",
+      "type": "select",
+      "default": "HNSW",
+      "options": [
+       {
+        "value": "HNSW",
+        "label": "HNSW"
+       },
+       {
+        "value": "FLAT",
+        "label": "FLAT"
+       },
+       {
+        "value": "SVS-VAMANA",
+        "label": "SVS-VAMANA"
+       }
+      ]
+     },
+     {
+      "key": "hnsw_m",
+      "label": "HNSW M",
+      "type": "int",
+      "default": 16,
+      "min": 4,
+      "max": 128,
+      "showIf": {
+       "index_type": "HNSW"
+      }
+     },
+     {
+      "key": "hnsw_ef_construction",
+      "label": "HNSW EF_CONSTRUCTION",
+      "type": "int",
+      "default": 200,
+      "min": 16,
+      "max": 2048,
+      "showIf": {
+       "index_type": "HNSW"
+      }
+     },
+     {
+      "key": "datatype",
+      "label": "Vector type",
+      "type": "select",
+      "default": "FLOAT32",
+      "options": [
+       {
+        "value": "FLOAT32",
+        "label": "FLOAT32"
+       },
+       {
+        "value": "FLOAT16",
+        "label": "FLOAT16"
+       },
+       {
+        "value": "BFLOAT16",
+        "label": "BFLOAT16"
+       }
+      ]
+     }
+    ]
+   },
+   "searchParams": {
+    "fields": [
+     {
+      "key": "hnsw_ef",
+      "label": "EF_RUNTIME",
+      "type": "int",
+      "default": 10,
+      "min": 1,
+      "max": 4096
+     },
+     {
+      "key": "epsilon",
+      "label": "EPSILON (range)",
+      "type": "float",
+      "default": 0.01,
+      "min": 0,
+      "max": 1,
+      "step": 0.01
+     }
+    ]
+   }
+  },
+  {
+   "type": "pinecone",
+   "label": "Pinecone",
+   "tier": 1,
+   "extra": "pinecone",
+   "keyword": true,
+   "hybrid": true,
+   "connection": {
+    "fields": [
+     {
+      "key": "api_key",
+      "label": "API key",
+      "type": "secret",
+      "required": true
+     },
+     {
+      "key": "cloud",
+      "label": "Cloud",
+      "type": "select",
+      "default": "aws",
+      "options": [
+       {
+        "value": "aws",
+        "label": "AWS"
+       },
+       {
+        "value": "gcp",
+        "label": "GCP"
+       },
+       {
+        "value": "azure",
+        "label": "Azure"
+       }
+      ]
+     },
+     {
+      "key": "region",
+      "label": "Region",
+      "type": "string",
+      "default": "us-east-1"
+     },
+     {
+      "key": "index_host",
+      "label": "Existing index host",
+      "type": "string",
+      "help": "Leave empty to create a serverless index per knowledge base."
+     }
+    ]
+   },
+   "index": {
+    "fields": [
+     {
+      "key": "metric",
+      "label": "Metric",
+      "type": "select",
+      "default": "cosine",
+      "options": [
+       {
+        "value": "cosine",
+        "label": "Cosine"
+       },
+       {
+        "value": "dotproduct",
+        "label": "Dot product"
+       },
+       {
+        "value": "euclidean",
+        "label": "Euclidean"
+       }
+      ]
+     },
+     {
+      "key": "deletion_protection",
+      "label": "Deletion protection",
+      "type": "bool",
+      "default": false
+     },
+     {
+      "key": "sparse_bm25",
+      "label": "Keyword vectors (sparse)",
+      "type": "bool",
+      "default": true,
+      "help": "Needs metric dotproduct for hybrid search."
+     }
+    ]
+   },
+   "searchParams": {
+    "fields": []
+   }
+  },
+  {
+   "type": "lancedb",
+   "label": "LanceDB",
+   "tier": 1,
+   "extra": "lancedb",
+   "keyword": true,
+   "hybrid": true,
+   "connection": {
+    "fields": [
+     {
+      "key": "uri",
+      "label": "URI",
+      "type": "string",
+      "default": "db://my-database",
+      "help": "db:// for LanceDB Cloud, or an http(s):// LanceDB endpoint.",
+      "required": true
+     },
+     {
+      "key": "api_key",
+      "label": "API key (Cloud)",
+      "type": "secret"
+     },
+     {
+      "key": "region",
+      "label": "Region (Cloud)",
+      "type": "string",
+      "default": "us-east-1",
+      "help": "LanceDB Cloud region, for example us-east-1 (lowercase letters, digits and hyphens)."
+     }
+    ]
+   },
+   "index": {
+    "fields": [
+     {
+      "key": "metric",
+      "label": "Distance",
+      "type": "select",
+      "default": "cosine",
+      "options": [
+       {
+        "value": "cosine",
+        "label": "Cosine"
+       },
+       {
+        "value": "dot",
+        "label": "Dot product"
+       },
+       {
+        "value": "l2",
+        "label": "Euclidean (L2)"
+       }
+      ]
+     },
+     {
+      "key": "index_type",
+      "label": "Index type",
+      "type": "select",
+      "default": "IVF_PQ",
+      "options": [
+       {
+        "value": "IVF_PQ",
+        "label": "IVF_PQ"
+       },
+       {
+        "value": "IVF_HNSW_SQ",
+        "label": "IVF_HNSW_SQ"
+       },
+       {
+        "value": "IVF_HNSW_PQ",
+        "label": "IVF_HNSW_PQ"
+       },
+       {
+        "value": "flat",
+        "label": "None (exact)"
+       }
+      ]
+     },
+     {
+      "key": "num_partitions",
+      "label": "Partitions",
+      "type": "int",
+      "default": 256,
+      "min": 1,
+      "max": 65536
+     },
+     {
+      "key": "num_sub_vectors",
+      "label": "Sub-vectors (PQ)",
+      "type": "int",
+      "default": 96,
+      "min": 1,
+      "max": 1024
+     },
+     {
+      "key": "fts_index",
+      "label": "Full-text index",
+      "type": "bool",
+      "default": true
+     }
+    ]
+   },
+   "searchParams": {
+    "fields": [
+     {
+      "key": "nprobes",
+      "label": "nprobes",
+      "type": "int",
+      "default": 20,
+      "min": 1,
+      "max": 65536
+     },
+     {
+      "key": "refine_factor",
+      "label": "Refine factor",
+      "type": "int",
+      "min": 1,
+      "max": 100
+     }
+    ]
+   }
+  },
+  {
+   "type": "faiss",
+   "label": "FAISS",
+   "tier": 2,
+   "comingSoon": true
+  },
+  {
+   "type": "neo4j",
+   "label": "Neo4j",
+   "tier": 2,
+   "comingSoon": true
+  },
+  {
+   "type": "singlestore",
+   "label": "SingleStore",
+   "tier": 2,
+   "comingSoon": true
+  },
+  {
+   "type": "vespa",
+   "label": "Vespa",
+   "tier": 2,
+   "comingSoon": true
+  },
+  {
+   "type": "annoy",
+   "label": "Annoy",
+   "tier": 0,
+   "notOffered": "Annoy indexes are read-only and have no filters, so documents of different accounts cannot be kept apart."
+  }
+ ]
+}

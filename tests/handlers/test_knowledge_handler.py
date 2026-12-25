@@ -4,6 +4,7 @@ import logging
 import pytest
 
 from superagentx_handlers.knowledge import KnowledgeHandler
+from superagentx_handlers.knowledge import knowledge_handler as kh
 from superagentx_handlers.knowledge.stores import (
     ChromaKnowledgeStore,
     OpenSearchKnowledgeStore,
@@ -86,7 +87,7 @@ OPENSEARCH_RESULT = {"hits": {"hits": [
 @pytest.fixture(autouse=True)
 def platform_account(monkeypatch):
     monkeypatch.setenv("KNOWLEDGE_ACCOUNT_ID", ACCOUNT)
-    monkeypatch.delenv("KNOWLEDGE_COLLECTION_PREFIX", raising=False)
+    monkeypatch.setitem(kh.LEGACY_SETTINGS, "KNOWLEDGE_COLLECTION_PREFIX", None)
 
 
 class TestKnowledgeHandler:
@@ -145,20 +146,22 @@ class TestKnowledgeHandler:
         # The model can only pass the question, top_k and min_score; agent attributes cannot inject a store.
         assert list(inspect.signature(KnowledgeHandler.search).parameters) == ["self", "query", "top_k", "min_score"]
         assert list(inspect.signature(KnowledgeHandler.__init__).parameters) == [
-            "self", "source_ids", "top_k", "min_score", "account_id"]
+            "self", "knowledge_base_id", "source_ids", "top_k", "min_score", "search_mode", "fusion",
+            "hybrid_alpha", "rrf_k", "mmr", "mmr_lambda", "fetch_k", "filter_titles", "filter_tags",
+            "search_params", "account_id"]
         assert KnowledgeHandler().tools == ["search"]
 
         # An agent definition cannot point the handler at another account.
         with pytest.raises(ValueError):
             KnowledgeHandler(account_id=OTHER)
 
-        # The store token is never sent without TLS.
-        monkeypatch.setenv("KNOWLEDGE_STORE_TOKEN", "t0ken")
-        monkeypatch.setenv("KNOWLEDGE_STORE_SSL", "false")
+        # The store token is never sent without TLS (legacy settings are read once at import).
+        monkeypatch.setitem(kh.LEGACY_SETTINGS, "KNOWLEDGE_STORE_TOKEN", "t0ken")
+        monkeypatch.setitem(kh.LEGACY_SETTINGS, "KNOWLEDGE_STORE_SSL", "false")
         with pytest.raises(ValueError):
             KnowledgeHandler()
-        monkeypatch.delenv("KNOWLEDGE_STORE_TOKEN")
-        monkeypatch.delenv("KNOWLEDGE_STORE_SSL")
+        monkeypatch.setitem(kh.LEGACY_SETTINGS, "KNOWLEDGE_STORE_TOKEN", None)
+        monkeypatch.setitem(kh.LEGACY_SETTINGS, "KNOWLEDGE_STORE_SSL", None)
 
         # No platform account, or a malformed one, means no search at all (fail closed).
         monkeypatch.delenv("KNOWLEDGE_ACCOUNT_ID")
@@ -196,5 +199,5 @@ class TestKnowledgeHandler:
 
         broken = KnowledgeHandler._for_tests(source_ids=SOURCES, store=BrokenStore(), embedder=fake_embed)
         result = await broken.search(query="refunds")
-        assert result["error"]["message"] == "The knowledge base is not available right now."
+        assert result["error"]["message"] == "Could not connect to the vector store."
         assert "t0ken" not in str(result) and "chroma.internal" not in str(result)
