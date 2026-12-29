@@ -1,7 +1,7 @@
+from __future__ import annotations
 import asyncio
 import base64
 import errno
-import ftplib
 import hashlib
 import json
 import logging
@@ -9,11 +9,11 @@ import os
 import posixpath
 import socket
 from datetime import datetime, timezone
-
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
+import aioftp
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from superagentx.handler.base import BaseHandler
 from superagentx.handler.decorators import tool
 
@@ -21,10 +21,10 @@ logger = logging.getLogger(__name__)
 
 
 class FTPHandler(BaseHandler):
-    """Asynchronous FTP handler with common file operations and metadata scan.
+    """Async FTP handler using aioftp for all FTP network operations.
 
-    FTP is unencrypted. Use FTPS or SFTP when credentials/data cross an
-    untrusted network. Blocking ftplib operations execute in a worker thread.
+    Note: FTP is unencrypted. Use FTPS or SFTP when credentials/data cross an
+    untrusted network. aioftp uses passive data connections.
     """
 
     CONNECTION_TIMEOUT = 30
@@ -50,7 +50,13 @@ class FTPHandler(BaseHandler):
 
         self.query_context: dict[str, Any] = {}
         self.query_cursor_data: dict[str, Any] | None = None
-        self._master_key = master_key or os.getenv("OAUTH_TOKEN_ENC_KEY") or os.getenv("CREDENTIAL_MASTER_KEY")
+        self.original_credentials: str | None = None
+        self.original_context_data: str | None = None
+        self._master_key = (
+            master_key
+            or os.getenv("OAUTH_TOKEN_ENC_KEY")
+            or os.getenv("CREDENTIAL_MASTER_KEY")
+        )
 
         # Preserve plaintext constructor usage. If a query is supplied, its
         # decrypted credentials take precedence over constructor credentials.
@@ -167,8 +173,11 @@ class FTPHandler(BaseHandler):
         if not isinstance(query, dict):
             raise ValueError("query must be a dictionary")
 
-        encrypted_credentials = query.get("credentials")
-        context_data = query.get("contextData")
+        self.original_credentials = query.get("credentials")
+        self.original_context_data = query.get("contextData")
+
+        encrypted_credentials = self.original_credentials
+        context_data = self.original_context_data
         decrypted = self._decrypt_credentials(
             encrypted_data=encrypted_credentials,
             salt=context_data,
@@ -210,61 +219,34 @@ class FTPHandler(BaseHandler):
         self.config = self._validate_and_build_config(merged)
 
     # ---------------------------------------------------------
-    # ASYNC EXECUTOR
-    # ---------------------------------------------------------
-
-    @staticmethod
-    async def sync_to_async(func):
-        """Execute blocking FTP operations in a separate thread."""
-        loop = asyncio.get_running_loop()
-        return await loop.run_in_executor(None, func)
-
-    # ---------------------------------------------------------
-    # CREDENTIALS
-    # ---------------------------------------------------------
-
-    def _get_connection_credentials(self) -> dict[str, Any]:
-        """Return credentials for JobCustomHandler encryption.
-
-        Do not log this dictionary: it contains the FTP password.
-        """
-        return {
-            "protocol": self.config["protocol"],
-            "host": self.config["host"],
-            "port": self.config["port"],
-            "username": self.config["username"],
-            "authenticationType": self.config["authentication_type"],
-            "password": self.config["password"],
-            "remoteDirectory": self.config["remote_directory"],
-            "localPath": self.config["local_path"],
-            "passive": self.config["passive"],
-        }
-
-    # ---------------------------------------------------------
     # CONNECTION
     # ---------------------------------------------------------
 
-    def _connect(self) -> ftplib.FTP:
-        """Connect, authenticate, and enable configured passive mode."""
+    async def _connect(self) -> aioftp.Client:
+        """Create and authenticate an asynchronous FTP connection."""
         if not self.config.get("host"):
             raise ValueError("FTP host is required")
         if not self.config.get("username"):
             raise ValueError("FTP username is required")
         if not self.config.get("password"):
             raise ValueError("FTP password is required")
+        if not self.config.get("passive", True):
+            raise ValueError(
+                "Only passive FTP mode is supported by this aioftp handler"
+            )
 
-        ftp = ftplib.FTP(encoding=self.config["encoding"])
+        ftp = aioftp.Client(
+            socket_timeout=self.config["timeout"],
+            connection_timeout=self.config["timeout"],
+            path_timeout=self.config["timeout"],
+            encoding=self.config["encoding"],
+        )
         try:
-            ftp.connect(
-                self.config["host"],
-                self.config["port"],
-                timeout=self.config["timeout"],
-            )
-            ftp.login(
+            await ftp.connect(self.config["host"], self.config["port"])
+            await ftp.login(
                 user=self.config["username"],
-                passwd=self.config["password"],
+                password=self.config["password"],
             )
-            ftp.set_pasv(self.config["passive"])
             logger.info(
                 "FTP connected. Host: %s, port: %s, passive: %s",
                 self.config["host"],
@@ -274,9 +256,11 @@ class FTPHandler(BaseHandler):
             return ftp
         except Exception:
             try:
-                ftp.close()
+                await ftp.quit()
             except Exception:
                 pass
+            finally:
+                ftp.close()
             logger.exception(
                 "Failed to establish FTP connection. Host: %s",
                 self.config["host"],
@@ -284,20 +268,24 @@ class FTPHandler(BaseHandler):
             raise
 
     @staticmethod
-    def _close_connection(ftp: ftplib.FTP | None) -> None:
-        """Close FTP connection safely."""
+    async def _close_connection(ftp: aioftp.Client | None) -> None:
         if ftp is None:
             return
         try:
-            ftp.quit()
+            await ftp.quit()
         except Exception:
             try:
-                ftp.close()
+                await ftp.command("QUIT", expected_codes=("2xx",))
             except Exception:
-                logger.warning("Failed to close FTP connection")
+                logger.debug(
+                    "FTP connection already closed or QUIT failed",
+                    exc_info=True,
+                )
+        finally:
+            ftp.close()
 
     # ---------------------------------------------------------
-    # PATH AND DIRECTORY HELPERS
+    # PATH HELPERS
     # ---------------------------------------------------------
 
     @staticmethod
@@ -314,52 +302,67 @@ class FTPHandler(BaseHandler):
         return self._normalize_remote_path(path)
 
     @classmethod
-    def _ensure_remote_directory(cls, ftp: ftplib.FTP, remote_path: str) -> None:
-        """Create a remote directory and missing parent directories."""
+    async def _ensure_remote_directory(
+        cls,
+        ftp: aioftp.Client,
+        remote_path: str,
+    ) -> None:
+        """Create a remote directory and all missing parents, idempotently."""
         normalized = cls._normalize_remote_path(remote_path)
         if normalized in (".", "/"):
             return
 
-        original_directory = ftp.pwd()
-        absolute = normalized.startswith("/")
-        current = "/" if absolute else original_directory
-
+        # Preserve the old handler's behavior: an already-existing directory
+        # is success, not an error.
         try:
-            for folder in normalized.strip("/").split("/"):
-                if not folder or folder == ".":
-                    continue
-                if folder == "..":
-                    raise ValueError(
-                        "Parent directory traversal is not allowed"
-                    )
+            if await ftp.is_dir(normalized):
+                return
+        except aioftp.StatusCodeError:
+            pass
 
-                current = posixpath.join(current, folder)
-                try:
-                    ftp.cwd(current)
-                except ftplib.error_perm:
-                    try:
-                        ftp.mkd(current)
-                    except ftplib.error_perm:
-                        # Verify whether the directory already exists.
-                        ftp.cwd(current)
-        finally:
-            try:
-                ftp.cwd(original_directory)
-            except Exception:
-                pass
+        await ftp.make_directory(normalized, parents=True)
 
     @staticmethod
     def _is_within_root(remote_path: str, root_path: str) -> bool:
-        """Return whether a normalized remote path stays inside the scan root."""
         root = posixpath.normpath(root_path)
         candidate = posixpath.normpath(remote_path)
+        # commonpath() returns "" for a "." root, so handle it separately.
+        if root == ".":
+            return (
+                not candidate.startswith("/")
+                and candidate != ".."
+                and not candidate.startswith("../")
+            )
         try:
             return posixpath.commonpath((root, candidate)) == root
         except ValueError:
             return False
 
+    @staticmethod
+    def _resolve_listed_path(path: PurePosixPath | str, root_path: str) -> str:
+        """Convert aioftp's returned path into a normalized path under root."""
+        raw_path = str(path)
+        normalized_root = posixpath.normpath(root_path)
+        if raw_path.startswith("/"):
+            return posixpath.normpath(raw_path)
+
+        # aioftp may return a path relative to the supplied listing root,
+        # or a relative path that already includes that root. Avoid joining
+        # the root twice in the latter case.
+        relative_root = normalized_root.lstrip("/")
+        normalized_raw = posixpath.normpath(raw_path)
+        if relative_root and (
+            normalized_raw == relative_root
+            or normalized_raw.startswith(relative_root.rstrip("/") + "/")
+        ):
+            if normalized_root.startswith("/"):
+                return posixpath.normpath("/" + normalized_raw)
+            return normalized_raw
+
+        return posixpath.normpath(posixpath.join(normalized_root, normalized_raw))
+
     # ---------------------------------------------------------
-    # FTP LISTING / MLSD HELPERS
+    # LISTING / METADATA HELPERS
     # ---------------------------------------------------------
 
     @staticmethod
@@ -370,21 +373,12 @@ class FTPHandler(BaseHandler):
             return default
 
     @staticmethod
-    def _parse_ftp_modify(value: str | None) -> float:
-        """Parse UTC MLSD/MDTM timestamp into Unix seconds."""
-        if not value:
-            return 0.0
-        raw = value.split(".", 1)[0]
-        try:
-            parsed = datetime.strptime(raw, "%Y%m%d%H%M%S")
-            return parsed.replace(tzinfo=timezone.utc).timestamp()
-        except ValueError:
-            logger.debug("Unrecognized FTP timestamp: %s", value)
-            return 0.0
-
-    @staticmethod
     def _parse_list_entry(line: str) -> tuple[str, str] | None:
-        """Parse common Unix-style FTP LIST lines into (type, name)."""
+        """Parse a common Unix FTP LIST line (kept for compatibility/tests).
+
+        aioftp performs LIST parsing internally; this helper remains available
+        because the previous handler exposed it as a class utility.
+        """
         parts = line.split(maxsplit=8)
         if len(parts) < 9:
             return None
@@ -399,131 +393,140 @@ class FTPHandler(BaseHandler):
             return "symlink", name
         return None
 
-    def _list_directory_entries(
+    @staticmethod
+    def _parse_ftp_modify(value: str | None) -> float:
+        """Parse UTC MLSD/MLST timestamp into Unix seconds."""
+        if not value:
+            return 0.0
+        raw = str(value).split(".", 1)[0]
+        try:
+            parsed = datetime.strptime(raw, "%Y%m%d%H%M%S")
+            return parsed.replace(tzinfo=timezone.utc).timestamp()
+        except ValueError:
+            # aioftp LIST fallback can expose a UnixListInfo datetime value.
+            try:
+                parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+                if parsed.tzinfo is None:
+                    parsed = parsed.replace(tzinfo=timezone.utc)
+                return parsed.timestamp()
+            except ValueError:
+                logger.debug("Unrecognized FTP timestamp: %s", value)
+                return 0.0
+
+    @classmethod
+    def _entry_metadata(
+        cls,
+        remote_path: str,
+        info: dict[str, Any],
+    ) -> dict[str, Any]:
+        modify = info.get("modify") or info.get("modifiedTime")
+        if isinstance(modify, (int, float)):
+            modified_time = float(modify)
+        elif isinstance(modify, datetime):
+            dt = modify if modify.tzinfo else modify.replace(tzinfo=timezone.utc)
+            modified_time = dt.timestamp()
+        else:
+            modified_time = cls._parse_ftp_modify(modify)
+
+        return {
+            "name": posixpath.basename(remote_path.rstrip("/")),
+            "path": remote_path,
+            "type": str(info.get("type") or "unknown").lower(),
+            "size": cls._safe_int(info.get("size")),
+            "modifiedTime": modified_time,
+        }
+
+    async def _list_directory_entries(
         self,
-        ftp: ftplib.FTP,
+        ftp: aioftp.Client,
         remote_path: str,
     ) -> list[dict[str, Any]]:
-        """List entries using MLSD, then LIST/NLST without guessing file types.
+        """List entries and positively identify files/directories.
 
-        A failed CWD is not evidence that an entry is a regular file. If LIST
-        cannot identify its type, SIZE must succeed before it is called a file.
+        aioftp handles MLSD/LIST negotiation. When a server's LIST response
+        does not expose an entry type, probe it with CWD/is_dir and STAT rather
+        than treating every non-directory as a file (the old handler's safety
+        rule).
         """
         remote_path = self._normalize_remote_path(remote_path)
-
-        # Prefer structured MLSD facts, including the server-reported type.
-        try:
-            entries: list[dict[str, Any]] = []
-            for name, facts in ftp.mlsd(remote_path, facts=["type", "size", "modify"]):
-                if name in (".", ".."):
-                    continue
-                entry_type = (facts.get("type") or "").lower()
-                if entry_type in ("cdir", "pdir"):
-                    continue
-                if entry_type not in ("file", "dir", "slink", "symlink"):
-                    continue
-                entries.append({
-                    "name": name,
-                    "path": posixpath.normpath(posixpath.join(remote_path, name)),
-                    "type": entry_type,
-                    "size": self._safe_int(facts.get("size")),
-                    "modifiedTime": self._parse_ftp_modify(facts.get("modify")),
-                })
-            return entries
-        except (ftplib.error_perm, AttributeError, NotImplementedError):
-            logger.debug("MLSD unavailable for %s; trying LIST/NLST", remote_path)
-
-        # LIST provides type markers on common Unix FTP servers.
-        listing_lines: list[str] = []
-        listed_types: dict[str, str] = {}
-        try:
-            ftp.dir(remote_path, listing_lines.append)
-            for line in listing_lines:
-                parsed = self._parse_list_entry(line)
-                if parsed:
-                    listed_types[parsed[1]] = parsed[0]
-        except ftplib.all_errors:
-            logger.debug("FTP LIST unavailable for %s", remote_path)
-
-        original_directory = ftp.pwd()
-        try:
-            names = ftp.nlst(remote_path)
-        except ftplib.error_perm as exc:
-            message = str(exc).lower()
-            if "no files" in message or "empty" in message:
-                return []
-            raise
-
         entries: list[dict[str, Any]] = []
-        try:
-            for item in names:
-                name = posixpath.basename(item.rstrip("/"))
-                if not name or name in (".", ".."):
-                    continue
-                full_path = item if item.startswith("/") else posixpath.join(remote_path, name)
-                full_path = posixpath.normpath(full_path)
-                entry_type = listed_types.get(name)
-                if entry_type == "symlink":
-                    continue
 
-                if entry_type is None:
-                    # CWD success establishes a directory. Failure is ambiguous.
-                    try:
-                        ftp.cwd(full_path)
+        async for listed_path, info in ftp.list(remote_path):
+            entry_path = self._resolve_listed_path(listed_path, remote_path)
+            if entry_path in (remote_path, posixpath.join(remote_path, ".")):
+                continue
+            if not self._is_within_root(entry_path, remote_path):
+                logger.warning("Skipping unexpected FTP listing path: %s", entry_path)
+                continue
+
+            name = posixpath.basename(entry_path.rstrip("/"))
+            if not name or name in (".", ".."):
+                continue
+
+            entry_type = str(info.get("type") or "unknown").lower()
+            if entry_type in ("cdir", "pdir", "slink", "symlink"):
+                continue
+
+            # Normalize common LIST parser variants.
+            if entry_type in ("dir", "directory"):
+                entry_type = "dir"
+            elif entry_type in ("file", "regular"):
+                entry_type = "file"
+            else:
+                # LIST output can omit type information. CWD success proves
+                # directory; otherwise STAT must positively report a file.
+                try:
+                    if await ftp.is_dir(entry_path):
                         entry_type = "dir"
-                    except ftplib.error_perm:
-                        entry_type = None
-                    finally:
-                        try:
-                            ftp.cwd(original_directory)
-                        except Exception as exc:
-                            raise ConnectionError(
-                                "Could not restore FTP working directory while classifying entries"
-                            ) from exc
-
-                size = 0
-                modified_time = 0.0
-                if entry_type is None:
-                    # SIZE success is positive evidence of a regular file.
-                    try:
-                        response = ftp.sendcmd(f"SIZE {full_path}")
-                        if not response.startswith("213"):
+                    else:
+                        stat_info = await ftp.stat(entry_path)
+                        stat_type = str(stat_info.get("type") or "").lower()
+                        if stat_type in ("file", "regular"):
+                            info = {**info, **stat_info}
+                            entry_type = "file"
+                        elif stat_type in ("dir", "directory"):
+                            info = {**info, **stat_info}
+                            entry_type = "dir"
+                        else:
+                            logger.debug(
+                                "Skipping FTP entry with unknown type: %s",
+                                entry_path,
+                            )
                             continue
-                        size = self._safe_int(response[3:].strip())
-                        entry_type = "file"
-                    except (ftplib.all_errors, ValueError):
-                        logger.debug("Skipping FTP entry with unknown type: %s", full_path)
-                        continue
-                elif entry_type == "file":
-                    try:
-                        response = ftp.sendcmd(f"SIZE {full_path}")
-                        if response.startswith("213"):
-                            size = self._safe_int(response[3:].strip())
-                    except (ftplib.all_errors, ValueError):
-                        pass
+                except (
+                    aioftp.StatusCodeError,
+                    FileNotFoundError,
+                    PermissionError,
+                    OSError,
+                ):
+                    logger.debug(
+                        "Skipping FTP entry with unknown type: %s",
+                        entry_path,
+                        exc_info=True,
+                    )
+                    continue
 
-                if entry_type == "file":
-                    try:
-                        response = ftp.sendcmd(f"MDTM {full_path}")
-                        if response.startswith("213"):
-                            modified_time = self._parse_ftp_modify(response[3:].strip())
-                    except ftplib.all_errors:
-                        pass
+            entries.append(
+                self._entry_metadata(
+                    entry_path,
+                    {**info, "type": entry_type},
+                )
+            )
 
-                entries.append({
-                    "name": name,
-                    "path": full_path,
-                    "type": entry_type,
-                    "size": size,
-                    "modifiedTime": modified_time,
-                })
-        finally:
+        # LIST fallback drops seconds (and the time, for old files). Ask MDTM
+        # for the exact value. This runs after the listing has finished, because
+        # the control connection is busy while LIST/MLSD is being read.
+        for entry in entries:
+            if entry["type"] != "file" or entry["modifiedTime"] % 60 != 0:
+                continue
             try:
-                ftp.cwd(original_directory)
-            except Exception as exc:
-                raise ConnectionError(
-                    "Could not restore FTP working directory after listing"
-                ) from exc
+                _, lines = await ftp.command(f"MDTM {entry['path']}", "213")
+            except aioftp.StatusCodeError:
+                continue
+            exact_time = self._parse_ftp_modify(lines[-1].strip())
+            if exact_time:
+                entry["modifiedTime"] = exact_time
+
         return entries
 
     # ---------------------------------------------------------
@@ -534,33 +537,29 @@ class FTPHandler(BaseHandler):
     async def list_files(self, remote_path: str | None = None):
         """List files and directories in a remote FTP directory."""
         remote_path = self._resolve_remote_directory(remote_path)
-
-        def _run():
-            ftp = None
-            try:
-                ftp = self._connect()
-                entries = self._list_directory_entries(ftp, remote_path)
-                return {
-                    "status": "success",
-                    "path": remote_path,
-                    "files": [
-                        {
-                            "name": item["name"],
-                            "size": item["size"],
-                            "modifiedTime": item["modifiedTime"],
-                            "isDirectory": item["type"] in ("dir", "directory"),
-                        }
-                        for item in entries
-                    ],
-                }
-            except Exception as exc:
-                logger.exception("Error listing FTP files")
-                code, reason = self._get_failure_details(exc)
-                return {"status": "failed", "error": reason}
-            finally:
-                self._close_connection(ftp)
-
-        return await self.sync_to_async(_run)
+        ftp = None
+        try:
+            ftp = await self._connect()
+            entries = await self._list_directory_entries(ftp, remote_path)
+            return {
+                "status": "success",
+                "path": remote_path,
+                "files": [
+                    {
+                        "name": item["name"],
+                        "size": item["size"],
+                        "modifiedTime": item["modifiedTime"],
+                        "isDirectory": item["type"] in ("dir", "directory"),
+                    }
+                    for item in entries
+                ],
+            }
+        except Exception as exc:
+            logger.exception("Error listing FTP files")
+            _, reason = self._get_failure_details(exc)
+            return {"status": "failed", "error": reason}
+        finally:
+            await self._close_connection(ftp)
 
     # ---------------------------------------------------------
     # DOWNLOAD FILE
@@ -572,37 +571,38 @@ class FTPHandler(BaseHandler):
         remote_path: str,
         local_path: str | None = None,
     ):
-        """Download one remote FTP file to the local machine."""
+        """Download one remote FTP file asynchronously."""
         remote_path = self._normalize_remote_path(remote_path)
         destination = local_path or self.config["local_path"]
         if not destination:
             raise ValueError("local_path must be provided for downloading")
 
-        def _run():
-            ftp = None
-            try:
-                ftp = self._connect()
-                local_file = Path(destination)
-                local_file.parent.mkdir(parents=True, exist_ok=True)
-                with local_file.open("wb") as output:
-                    ftp.retrbinary(
-                        f"RETR {remote_path}",
-                        output.write,
-                        blocksize=self.BLOCK_SIZE,
-                    )
-                return {
-                    "status": "success",
-                    "remoteFile": remote_path,
-                    "localFile": str(local_file),
-                }
-            except Exception as exc:
-                logger.exception("Error downloading FTP file")
-                code, reason = self._get_failure_details(exc)
-                return {"status": "failed", "error": reason}
-            finally:
-                self._close_connection(ftp)
-
-        return await self.sync_to_async(_run)
+        ftp = None
+        try:
+            ftp = await self._connect()
+            local_file = Path(destination)
+            await asyncio.to_thread(
+                local_file.parent.mkdir,
+                parents=True,
+                exist_ok=True,
+            )
+            await ftp.download(
+                remote_path,
+                local_file,
+                write_into=True,
+                block_size=self.BLOCK_SIZE,
+            )
+            return {
+                "status": "success",
+                "remoteFile": remote_path,
+                "localFile": str(local_file),
+            }
+        except Exception as exc:
+            logger.exception("Error downloading FTP file")
+            _, reason = self._get_failure_details(exc)
+            return {"status": "failed", "error": reason}
+        finally:
+            await self._close_connection(ftp)
 
     # ---------------------------------------------------------
     # UPLOAD FILES
@@ -620,41 +620,42 @@ class FTPHandler(BaseHandler):
             raise ValueError("remote_path must be provided for uploading")
         remote_path = self._normalize_remote_path(remote_path)
 
-        def _run():
-            local_directory = Path(local_path)
-            if not local_directory.is_dir():
-                raise ValueError("Local path is not a directory")
+        local_directory = Path(local_path)
+        if not await asyncio.to_thread(local_directory.is_dir):
+            raise ValueError("Local path is not a directory")
 
-            ftp = None
-            try:
-                ftp = self._connect()
-                self._ensure_remote_directory(ftp, remote_path)
-                uploaded_files = []
-                for entry in local_directory.iterdir():
-                    if not entry.is_file():
-                        continue
-                    remote_file = posixpath.join(remote_path, entry.name)
-                    with entry.open("rb") as source:
-                        ftp.storbinary(
-                            f"STOR {remote_file}",
-                            source,
-                            blocksize=self.BLOCK_SIZE,
-                        )
-                    uploaded_files.append(remote_file)
+        ftp = None
+        try:
+            ftp = await self._connect()
+            await self._ensure_remote_directory(ftp, remote_path)
+            uploaded_files: list[str] = []
 
-                return {
-                    "status": "success",
-                    "uploadedCount": len(uploaded_files),
-                    "uploadedFiles": uploaded_files,
-                }
-            except Exception as exc:
-                logger.exception("Error uploading FTP files")
-                code, reason = self._get_failure_details(exc)
-                return {"status": "failed", "error": reason}
-            finally:
-                self._close_connection(ftp)
+            local_entries = await asyncio.to_thread(
+                lambda: list(local_directory.iterdir())
+            )
+            for entry in local_entries:
+                if not await asyncio.to_thread(entry.is_file):
+                    continue
+                remote_file = posixpath.join(remote_path, entry.name)
+                await ftp.upload(
+                    entry,
+                    remote_file,
+                    write_into=True,
+                    block_size=self.BLOCK_SIZE,
+                )
+                uploaded_files.append(remote_file)
 
-        return await self.sync_to_async(_run)
+            return {
+                "status": "success",
+                "uploadedCount": len(uploaded_files),
+                "uploadedFiles": uploaded_files,
+            }
+        except Exception as exc:
+            logger.exception("Error uploading FTP files")
+            _, reason = self._get_failure_details(exc)
+            return {"status": "failed", "error": reason}
+        finally:
+            await self._close_connection(ftp)
 
     # ---------------------------------------------------------
     # DELETE FILE
@@ -664,21 +665,17 @@ class FTPHandler(BaseHandler):
     async def delete_file(self, remote_path: str):
         """Delete one remote FTP file."""
         remote_path = self._normalize_remote_path(remote_path)
-
-        def _run():
-            ftp = None
-            try:
-                ftp = self._connect()
-                ftp.delete(remote_path)
-                return {"status": "success", "deletedFile": remote_path}
-            except Exception as exc:
-                logger.exception("Error deleting FTP file")
-                code, reason = self._get_failure_details(exc)
-                return {"status": "failed", "error": reason}
-            finally:
-                self._close_connection(ftp)
-
-        return await self.sync_to_async(_run)
+        ftp = None
+        try:
+            ftp = await self._connect()
+            await ftp.remove_file(remote_path)
+            return {"status": "success", "deletedFile": remote_path}
+        except Exception as exc:
+            logger.exception("Error deleting FTP file")
+            _, reason = self._get_failure_details(exc)
+            return {"status": "failed", "error": reason}
+        finally:
+            await self._close_connection(ftp)
 
     # ---------------------------------------------------------
     # CREATE DIRECTORY
@@ -688,21 +685,17 @@ class FTPHandler(BaseHandler):
     async def create_directory(self, remote_path: str):
         """Create a remote FTP directory, including missing parents."""
         remote_path = self._normalize_remote_path(remote_path)
-
-        def _run():
-            ftp = None
-            try:
-                ftp = self._connect()
-                self._ensure_remote_directory(ftp, remote_path)
-                return {"status": "success", "directoryCreated": remote_path}
-            except Exception as exc:
-                logger.exception("Error creating FTP directory")
-                code, reason = self._get_failure_details(exc)
-                return {"status": "failed", "error": reason}
-            finally:
-                self._close_connection(ftp)
-
-        return await self.sync_to_async(_run)
+        ftp = None
+        try:
+            ftp = await self._connect()
+            await self._ensure_remote_directory(ftp, remote_path)
+            return {"status": "success", "directoryCreated": remote_path}
+        except Exception as exc:
+            logger.exception("Error creating FTP directory")
+            _, reason = self._get_failure_details(exc)
+            return {"status": "failed", "error": reason}
+        finally:
+            await self._close_connection(ftp)
 
     # ---------------------------------------------------------
     # GET FILE INFO
@@ -710,81 +703,70 @@ class FTPHandler(BaseHandler):
 
     @tool
     async def get_file_info(self, remote_path: str):
-        """Get metadata for one remote FTP file or directory."""
+        """Get metadata for one FTP file or directory, with listing/STAT fallback."""
         remote_path = self._normalize_remote_path(remote_path)
+        ftp = None
+        try:
+            ftp = await self._connect()
+            parent = posixpath.dirname(remote_path) or "."
+            target_name = posixpath.basename(remote_path.rstrip("/"))
 
-        def _run():
-            ftp = None
-            try:
-                ftp = self._connect()
-                parent = posixpath.dirname(remote_path) or "."
-                target_name = posixpath.basename(remote_path)
-                entries = self._list_directory_entries(ftp, parent)
-                match = next(
-                    (
-                        item for item in entries
-                        if item["name"] == target_name or item["path"] == remote_path
-                    ),
-                    None,
-                )
-                if match is not None:
-                    return {
-                        "status": "success",
-                        "file": remote_path,
-                        "size": match["size"],
-                        "modifiedTime": match["modifiedTime"],
-                        "isDirectory": match["type"] in ("dir", "directory"),
-                    }
-
-                # Fallback for servers with incomplete directory listings.
-                size = 0
-                modified_time = 0.0
-                try:
-                    response = ftp.sendcmd(f"SIZE {remote_path}")
-                    if response.startswith("213"):
-                        size = int(response[3:].strip())
-                except (ftplib.error_perm, ValueError):
-                    pass
-                try:
-                    response = ftp.sendcmd(f"MDTM {remote_path}")
-                    if response.startswith("213"):
-                        modified_time = self._parse_ftp_modify(
-                            response[3:].strip()
-                        )
-                except ftplib.error_perm:
-                    pass
-
-                original_directory = ftp.pwd()
-                is_directory = False
-                try:
-                    ftp.cwd(remote_path)
-                    is_directory = True
-                except ftplib.error_perm:
-                    pass
-                finally:
-                    try:
-                        ftp.cwd(original_directory)
-                    except Exception:
-                        pass
-
-                if not is_directory and size == 0 and modified_time == 0:
-                    raise FileNotFoundError(remote_path)
-
+            # Preserve the old behavior of checking the parent listing first.
+            entries = await self._list_directory_entries(ftp, parent)
+            match = next(
+                (item for item in entries
+                 if item["name"] == target_name or item["path"] == remote_path),
+                None,
+            )
+            if match is not None:
                 return {
                     "status": "success",
                     "file": remote_path,
-                    "size": size,
-                    "modifiedTime": modified_time,
-                    "isDirectory": is_directory,
+                    "size": match["size"],
+                    "modifiedTime": match["modifiedTime"],
+                    "isDirectory": match["type"] in ("dir", "directory"),
                 }
-            except Exception as exc:
-                logger.exception("Error getting FTP file information")
-                code, reason = self._get_failure_details(exc)
-                return {"status": "failed", "error": reason}
-            finally:
-                self._close_connection(ftp)
 
-        return await self.sync_to_async(_run)
+            # Fallback for FTP servers whose LIST/MLSD omits the target.
+            is_directory = False
+            size = 0
+            modified_time = 0.0
+            try:
+                is_directory = await ftp.is_dir(remote_path)
+            except aioftp.StatusCodeError:
+                is_directory = False
+
+            try:
+                stat_info = await ftp.stat(remote_path)
+                size = self._safe_int(stat_info.get("size"), 0)
+                modified_time = self._entry_metadata(
+                    remote_path,
+                    stat_info,
+                )["modifiedTime"]
+                stat_type = str(stat_info.get("type") or "").lower()
+                if stat_type in ("dir", "directory"):
+                    is_directory = True
+            except (aioftp.StatusCodeError, FileNotFoundError, PermissionError):
+                # Keep the directory probe result; a file without STAT support
+                # cannot be safely claimed to exist.
+                pass
+
+            if not is_directory and size == 0 and modified_time == 0:
+                raise FileNotFoundError(remote_path)
+
+            return {
+                "status": "success",
+                "file": remote_path,
+                "size": size,
+                "modifiedTime": modified_time,
+                "isDirectory": is_directory,
+            }
+        except Exception as exc:
+            logger.exception("Error getting FTP file information")
+            _, reason = self._get_failure_details(exc)
+            return {"status": "failed", "error": reason}
+        finally:
+            await self._close_connection(ftp)
 
     # ---------------------------------------------------------
     # METADATA DISCOVERY
@@ -795,7 +777,7 @@ class FTPHandler(BaseHandler):
         remote_path: str,
         file_attr: dict[str, Any],
     ) -> dict[str, Any]:
-        """Return metadata in the same shape as SFTPHandler."""
+        """Return metadata in the same shape as the existing SFTPHandler."""
         return {
             "filename": posixpath.basename(remote_path),
             "remotePath": remote_path,
@@ -803,32 +785,31 @@ class FTPHandler(BaseHandler):
             "modifiedTime": file_attr.get("modifiedTime", 0.0),
         }
 
-    def _scan_directory(
+    async def _scan_directory(
         self,
-        ftp: ftplib.FTP,
+        ftp: aioftp.Client,
         root_path: str,
     ) -> list[dict[str, Any]]:
-        """Recursively scan confirmed regular files, mirroring SFTPHandler."""
-        root_path = posixpath.normpath(root_path)
+        """Recursively scan confirmed regular files under the configured root.
 
-        # FTP has no portable stat/type-bit equivalent. CWD validates the root.
-        original_directory = ftp.pwd()
+        This deliberately retains the previous breadth-first traversal and
+        visited-directory guard instead of relying on server recursive LIST
+        behavior, which varies between FTP implementations.
+        """
+        root_path = self._normalize_remote_path(root_path)
+
         try:
-            ftp.cwd(root_path)
-        except ftplib.error_perm as exc:
-            message = str(exc).lower()
-            if message.startswith("550") and any(
-                term in message for term in ("no such", "not found", "does not exist", "unavailable")
-            ):
+            # "." and "/" always exist. is_dir() cannot find them on LIST-only
+            # servers because it searches the parent listing.
+            if root_path not in (".", "/") and not await ftp.is_dir(root_path):
+                raise FileNotFoundError(
+                    "The requested remote path was not found or is not a directory."
+                )
+        except aioftp.StatusCodeError as exc:
+            status_code, reason = self._get_failure_details(exc)
+            if status_code == 404:
                 raise FileNotFoundError("The requested remote path was not found.") from exc
             raise
-        finally:
-            try:
-                ftp.cwd(original_directory)
-            except Exception as exc:
-                raise ConnectionError(
-                    "Could not restore FTP working directory after root validation"
-                ) from exc
 
         files: list[dict[str, Any]] = []
         directories = [root_path]
@@ -839,27 +820,36 @@ class FTPHandler(BaseHandler):
             if current_path in visited_directories:
                 continue
             if not self._is_within_root(current_path, root_path):
-                logger.warning("Skipping directory outside configured FTP root: %s", current_path)
+                logger.warning(
+                    "Skipping directory outside configured FTP root: %s",
+                    current_path,
+                )
                 continue
 
             visited_directories.add(current_path)
             logger.debug("Scanning remote FTP directory: %s", current_path)
-            entries = self._list_directory_entries(ftp, current_path)
+            entries = await self._list_directory_entries(ftp, current_path)
 
             for entry in entries:
                 if entry["name"] in (".", ".."):
                     continue
-                remote_path = posixpath.normpath(posixpath.join(current_path, entry["name"]))
+                remote_path = posixpath.normpath(
+                    posixpath.join(current_path, entry["name"])
+                )
                 if not self._is_within_root(remote_path, root_path):
-                    logger.warning("Skipping FTP entry outside configured root: %s", remote_path)
+                    logger.warning(
+                        "Skipping FTP entry outside configured root: %s",
+                        remote_path,
+                    )
                     continue
 
                 entry_type = (entry.get("type") or "").lower()
                 if entry_type in ("dir", "directory"):
-                    directories.append(remote_path)
+                    if remote_path not in visited_directories:
+                        directories.append(remote_path)
                 elif entry_type == "file":
                     files.append(self._get_file_metadata(remote_path, entry))
-                # Symlinks, special entries and unknown types are ignored.
+                # Symlinks, special entries and unknown types remain excluded.
 
         return files
 
@@ -924,43 +914,65 @@ class FTPHandler(BaseHandler):
 
     @staticmethod
     def _get_failure_details(exc: Exception) -> tuple[int, str]:
-        """Map FTP/network failures to the same status-code convention."""
-        if isinstance(exc, ftplib.error_perm):
-            message = str(exc).lower()
-            if message.startswith("530"):
+        """Map FTP/network failures to the existing status-code convention."""
+
+        if isinstance(exc, aioftp.StatusCodeError):
+            received = getattr(exc, "received_codes", ())
+            code = str(received[0]) if received else ""
+            message = " ".join(getattr(exc, "info", [])).lower() or str(exc).lower()
+
+            if code.startswith("530"):
                 return 401, "FTP authentication failed."
+
             if any(term in message for term in (
-                "no such file", "not found", "does not exist", "file unavailable"
+                    "no such file", "not found", "does not exist", "unavailable"
             )):
                 return 404, "The requested remote path was not found."
-            if message.startswith("550"):
-                return 403, "Permission denied for the requested FTP operation."
-            return 502, "FTP server permanently rejected the operation."
 
-        if isinstance(exc, ftplib.error_temp):
-            return 502, "FTP server temporarily rejected the operation."
-        if isinstance(exc, ftplib.error_reply):
-            return 502, "FTP server returned an unexpected response."
+            if code.startswith("550"):
+                return 403, "Permission denied for the requested FTP operation."
+
+            if code.startswith("4"):
+                return 502, "FTP server temporarily rejected the operation."
+
+            return 502, "FTP server rejected the operation."
+
         if isinstance(exc, PermissionError):
             return 403, "Permission denied for the requested FTP operation."
+
         if isinstance(exc, FileNotFoundError):
             return 404, "The requested remote path was not found."
-        if isinstance(exc, (socket.timeout, TimeoutError)):
-            return 504, "FTP connection timed out."
+
+        # Treat connection/operation timeout as access denied.
+        if isinstance(exc, (asyncio.TimeoutError, socket.timeout, TimeoutError)):
+            return (
+                403,
+                "FTP access denied: connection timed out. Client IP may not be allowed.",
+            )
+
         if isinstance(exc, OSError):
             if exc.errno in (errno.EACCES, errno.EPERM):
                 return 403, "Permission denied for the requested FTP operation."
+
             if exc.errno == errno.ENOENT:
                 return 404, "The requested remote path was not found."
+
+            if exc.errno == errno.ETIMEDOUT:
+                return (
+                403,
+                "FTP access denied: connection timed out. Client IP may not be allowed.",
+            )
+
             if exc.errno in (
-                errno.ETIMEDOUT, errno.ECONNREFUSED,
-                errno.EHOSTUNREACH, errno.ENETUNREACH,
+                    errno.ECONNREFUSED,
+                    errno.EHOSTUNREACH,
+                    errno.ENETUNREACH,
             ):
-                return 504, "FTP connection or network operation failed."
+                return 403, "FTP connection or network operation failed."
+
         if isinstance(exc, (ValueError, TypeError)):
             return 400, str(exc)
-        if isinstance(exc, ftplib.all_errors):
-            return 502, "FTP protocol or connection error."
+
         return 500, "Unexpected error while processing the FTP operation."
 
     # ---------------------------------------------------------
@@ -982,36 +994,44 @@ class FTPHandler(BaseHandler):
     ) -> dict[str, Any]:
         """Build the standard FTP metadata scan response."""
 
-        response = {
-            "provider": self.config["protocol"].upper(),
+        response: dict[str, Any] = {
+            "provider": "FTP",
             "agentStatus": {
                 "status": status,
-                "statusCode": 403 if status == "FAILED" else status_code,
+                "statusCode": status_code,
                 "reason": reason,
             },
+            "cursorData": cursor_data,
         }
 
+        # SUCCESS response
         if status == "SUCCESS":
             response.update({
-                "credentials": self._get_connection_credentials(),
+                "credentials": self.original_credentials,
+                "contextData": self.original_context_data,
+                "providerConfig": {
+                    "remoteDirectory": self.config.get("remote_directory"),
+                    "localPath": self.config.get("local_path"),
+                },
                 "total_files_scanned": total_files_scanned,
                 "remaining_files": remaining_files,
                 "batch_count": batch_count,
                 "files": files,
-                "cursorData": cursor_data,
             })
 
-        elif status == "FAILED":
+        # 403 response - preserve encrypted credentials and scan metadata
+        elif status == "FAILED" and status_code == 403:
             response.update({
-                "credentials": self._get_connection_credentials(),
+                "credentials": self.original_credentials,
+                "contextData": self.original_context_data,
                 "total_files_scanned": total_files_scanned,
                 "remaining_files": remaining_files,
                 "batch_count": batch_count,
                 "files": files,
-                "cursorData": cursor_data,
                 "scanMetaData": scan_metadata,
             })
 
+        # Other failures - minimal response only
         return response
 
     # ---------------------------------------------------------
@@ -1027,128 +1047,184 @@ class FTPHandler(BaseHandler):
     ):
         """Recursively scan FTP files and return one cursor-based batch.
 
-        query carries encrypted Control Tower credentials and jobInfo.cursorData.
+        Query carries encrypted credentials and jobInfo.cursorData.
         """
         if query is not None:
-            try:
-                self._apply_query_credentials(query)
-            except Exception as exc:
-                status_code, reason = self._get_failure_details(exc)
-                return self._build_response(
-                    files=[],
-                    cursor_data=((query.get("jobInfo") or {}).get("cursorData")
-                                 if isinstance(query, dict) else cursor),
-                    status="FAILED",
-                    status_code=status_code,
-                    reason=reason,
-                    total_files_scanned=None,
-                    remaining_files=None,
-                    batch_count=0,
-                    scan_metadata={"batch_size": batch_size, "cursor": cursor},
-                )
 
-            if cursor is None:
-                job_info = query.get("jobInfo") or {}
-                cursor = job_info.get("cursorData")
-                self.query_cursor_data = cursor
-        elif cursor is None:
-            cursor = self.query_cursor_data
-
-        root_path = self.config["remote_directory"]
-        host = self.config["host"]
-
-        def _run():
-            ftp = None
-            try:
-                if not isinstance(root_path, str) or not root_path.strip():
-                    raise ValueError("remote_directory must be configured in FTPHandler")
-                if not isinstance(batch_size, int) or isinstance(batch_size, bool):
-                    raise ValueError("batch_size must be an integer")
-                if batch_size <= 0:
-                    raise ValueError("batch_size must be greater than zero")
-
-                cursor_key = self._validate_cursor(cursor)
-                ftp = self._connect()
-                all_files = self._scan_directory(ftp, root_path)
-
-                all_files.sort(key=lambda item: (item["modifiedTime"], item["remotePath"]))
-
-                if cursor_key is not None:
-                    cursor_timestamp, cursor_path = cursor_key
-                    if cursor_path is None:
-                        # Controller supplied a timestamp checkpoint without a
-                        # path: only strictly newer files are eligible.
-                        remaining_files = [
-                            file for file in all_files
-                            if file["modifiedTime"] > cursor_timestamp
-                        ]
-                    else:
-                        # Preserve batch pagination for files sharing a timestamp.
-                        remaining_files = [
-                            file for file in all_files
-                            if (file["modifiedTime"], file["remotePath"])
-                            > (cursor_timestamp, cursor_path)
-                        ]
-                else:
-                    remaining_files = all_files
-
-                selected_files = remaining_files[:batch_size + 1]
-                has_more = len(selected_files) > batch_size
-                batch_files = selected_files[:batch_size]
-
-                if batch_files:
-                    last_file = batch_files[-1]
-                    last_checked_at = self._timestamp_to_iso(last_file["modifiedTime"])
-                    last_file_path = last_file["remotePath"]
-                elif cursor is not None:
-                    last_checked_at = cursor["lastCheckedAt"]
-                    last_file_path = cursor["lastFilePath"]
-                else:
-                    last_checked_at = self._timestamp_to_iso(
-                        datetime.now(timezone.utc).timestamp()
-                    )
-                    last_file_path = None
-
-                cursor_data = {
-                    "lastCheckedAt": last_checked_at,
-                    "lastFilePath": last_file_path,
-                    "hasMore": has_more,
-                }
-
-                logger.info(
-                    "FTP scan completed. Total files: %s, batch files: %s, hasMore: %s",
-                    len(all_files), len(batch_files), has_more,
-                )
-
-                return self._build_response(
-                    files=batch_files,
-                    cursor_data=cursor_data,
-                    status="SUCCESS",
-                    status_code=200,
-                    reason="FTP metadata scanned successfully.",
-                    total_files_scanned=len(all_files),
-                    remaining_files=len(remaining_files) - len(batch_files),
-                    batch_count=len(batch_files),
-                )
-
-            except Exception as exc:
-                status_code, reason = self._get_failure_details(exc)
-                logger.exception(
-                    "FTP metadata scan failed. Host: %s, directory: %s, status: %s",
-                    host, root_path, status_code,
-                )
+            if not isinstance(query, dict):
                 return self._build_response(
                     files=[],
                     cursor_data=cursor,
                     status="FAILED",
+                    status_code=400,
+                    reason="Query must be a dictionary.",
+                    total_files_scanned=None,
+                    remaining_files=None,
+                    batch_count=0,
+                    scan_metadata={
+                        "batch_size": batch_size,
+                        "cursor": cursor,
+                    },
+                )
+
+            self.original_credentials = query.get("credentials")
+            self.original_context_data = query.get("contextData")
+
+            try:
+                # PBKDF2 is CPU-bound; keep it off the event loop.
+                query_config = await asyncio.to_thread(
+                    self._credentials_from_query,
+                    query
+                )
+
+                self.query_context = {
+                    key: query.get(key)
+                    for key in (
+                        "accountId",
+                        "userId",
+                        "locationId",
+                        "clientId",
+                        "jobId",
+                        "jobState",
+                        "controlUrl",
+                        "apiToken"
+                    )
+                    if key in query
+                }
+
+                self.config = self._validate_and_build_config({
+                    **self.config,
+                    **query_config,
+                })
+
+            except Exception as exc:
+                status_code, reason = self._get_failure_details(exc)
+
+                incoming_cursor = cursor
+                if incoming_cursor is None and isinstance(query, dict):
+                    job_info = query.get("jobInfo")
+                    if isinstance(job_info, dict):
+                        incoming_cursor = job_info.get("cursorData")
+
+                return self._build_response(
+                    files=[],
+                    cursor_data=incoming_cursor,
+                    status="FAILED",
                     status_code=status_code,
                     reason=reason,
                     total_files_scanned=None,
                     remaining_files=None,
                     batch_count=0,
-                    scan_metadata={"batch_size": batch_size, "cursor": cursor},
+                    scan_metadata={
+                        "batch_size": batch_size,
+                        "cursor": incoming_cursor
+                    } if status_code == 403 else None,
                 )
-            finally:
-                self._close_connection(ftp)
 
-        return await self.sync_to_async(_run)
+            if cursor is None:
+                job_info = query.get("jobInfo") or {}
+                if isinstance(job_info, dict):
+                    cursor = job_info.get("cursorData")
+                self.query_cursor_data = cursor
+
+        elif cursor is None:
+            cursor = self.query_cursor_data
+
+        # An empty dict means "no cursor yet", the same as null (first run).
+        if cursor == {}:
+            cursor = None
+
+        # Keep the resolved input cursor for empty-scan handling and failures.
+        incoming_cursor = cursor
+
+        root_path = self.config["remote_directory"]
+        host = self.config["host"]
+        ftp = None
+        try:
+            if not isinstance(root_path, str) or not root_path.strip():
+                raise ValueError("remote_directory must be configured in FTPHandler")
+            if not isinstance(batch_size, int) or isinstance(batch_size, bool):
+                raise ValueError("batch_size must be an integer")
+            if batch_size <= 0:
+                raise ValueError("batch_size must be greater than zero")
+
+            cursor_key = self._validate_cursor(cursor)
+            root_path = self._normalize_remote_path(root_path)
+            ftp = await self._connect()
+            all_files = await self._scan_directory(ftp, root_path)
+            all_files.sort(key=lambda item: (item["modifiedTime"], item["remotePath"]))
+
+            if cursor_key is not None:
+                cursor_timestamp, cursor_path = cursor_key
+                if cursor_path is None:
+                    remaining_files = [
+                        f
+                        for f in all_files
+                        if f["modifiedTime"] > cursor_timestamp
+                    ]
+                else:
+                    remaining_files = [
+                        f
+                        for f in all_files
+                        if (f["modifiedTime"], f["remotePath"])
+                        > (cursor_timestamp, cursor_path)
+                    ]
+            else:
+                remaining_files = all_files
+
+            selected_files = remaining_files[:batch_size + 1]
+            has_more = len(selected_files) > batch_size
+            batch_files = selected_files[:batch_size]
+            if batch_files:
+                last_file = batch_files[-1]
+                last_checked_at = self._timestamp_to_iso(last_file["modifiedTime"])
+                last_file_path = last_file["remotePath"]
+            elif incoming_cursor is not None:
+                last_checked_at = incoming_cursor["lastCheckedAt"]
+                last_file_path = incoming_cursor["lastFilePath"]
+            else:
+                last_checked_at = self._timestamp_to_iso(datetime.now(timezone.utc).timestamp())
+                last_file_path = None
+
+            cursor_data = {
+                "lastCheckedAt": last_checked_at,
+                "lastFilePath": last_file_path,
+                "hasMore": has_more,
+            }
+            logger.info(
+                "FTP scan completed. Total files: %s, batch files: %s, hasMore: %s",
+                len(all_files),
+                len(batch_files),
+                has_more,
+            )
+            return self._build_response(
+                files=batch_files,
+                cursor_data=cursor_data,
+                status="SUCCESS",
+                status_code=200,
+                reason="FTP metadata scanned successfully.",
+                total_files_scanned=len(all_files),
+                remaining_files=len(remaining_files) - len(batch_files),
+                batch_count=len(batch_files),
+            )
+        except Exception as exc:
+            status_code, reason = self._get_failure_details(exc)
+            logger.exception(
+                "FTP metadata scan failed. Host: %s, directory: %s, status: %s",
+                host,
+                root_path,
+                status_code,
+            )
+            return self._build_response(
+                files=[],
+                cursor_data=cursor,
+                status="FAILED",
+                status_code=status_code,
+                reason=reason,
+                total_files_scanned=None,
+                remaining_files=None,
+                batch_count=0,
+                scan_metadata={"batch_size": batch_size, "cursor": cursor},
+            )
+        finally:
+            await self._close_connection(ftp)
