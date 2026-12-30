@@ -1,21 +1,11 @@
 from __future__ import annotations
-
 import asyncio
-import base64
 import copy
-import json
 import logging
-import os
 import uuid
 from typing import Any, Callable
-
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-
 from superagentx.handler.base import BaseHandler
 from superagentx.handler.decorators import tool
-
 
 logger = logging.getLogger(__name__)
 
@@ -24,8 +14,8 @@ class JobCustomHandler(BaseHandler):
     """
     Generic job creation handler for file-storage providers.
 
-    Supported providers are not hardcoded. The provider name and credentials
-    are read from the previous provider handler result.
+    Supported providers are not hardcoded. The provider name and encrypted
+    credentials are read from the previous provider handler result.
 
     Expected inputs:
         query: Job/orchestrator input.
@@ -33,35 +23,19 @@ class JobCustomHandler(BaseHandler):
 
     Responsibilities:
         - Extract the provider result from common task/tool wrappers.
-        - Encrypt the complete provider credentials.
+        - Forward encrypted provider credentials and contextData unchanged.
+        - Build a job for success and 403 failures only. Other failures are
+          returned as the common job fields plus the provider result, without
+          jobInfo.
         - Generate a unique runId for every file.
         - Build common file metadata.
-        - Replace the orchestrator cursorData with the latest provider cursorData, preserving provider-specific cursor fields.
+        - Replace the orchestrator cursorData with the latest provider
+          cursorData, preserving provider-specific cursor fields.
         - Preserve the provider handler's agentStatus, including failures.
-
-    Encryption format:
-        credentialKey:
-            Base64(salt)
-
-        jobInfo.credentials:
-            Base64(IV + AES-GCM ciphertext + authentication tag)
-
-    Key derivation:
-        PBKDF2-HMAC-SHA256, 600,000 iterations, 32-byte key.
     """
 
-    ITERATIONS = 600_000
-    SALT_LENGTH = 16
-    IV_LENGTH = 12
-    KEY_LENGTH = 32
-
-    def __init__(
-        self,
-        master_key: str | None = None,
-        **kwargs: Any,
-    ):
+    def __init__(self, **kwargs: Any):
         super().__init__(**kwargs)
-        self.master_key = master_key or os.getenv("MASTER_KEY")
         logger.info("JobCustomHandler initialized.")
 
     # ------------------------------------------------------------------
@@ -70,7 +44,7 @@ class JobCustomHandler(BaseHandler):
 
     @staticmethod
     async def sync_to_async(func: Callable[[], Any]) -> Any:
-        """Run blocking encryption and payload-building work off the event loop."""
+        """Run blocking payload-building work off the event loop."""
         loop = asyncio.get_running_loop()
         return await loop.run_in_executor(None, func)
 
@@ -80,7 +54,7 @@ class JobCustomHandler(BaseHandler):
 
     @staticmethod
     def _extract_provider_result(
-        previous_result: dict[str, Any],
+            previous_result: dict[str, Any],
     ) -> dict[str, Any]:
         """
         Unwrap common agent/task/tool result envelopes.
@@ -96,20 +70,19 @@ class JobCustomHandler(BaseHandler):
             {"provider": "...", ...}
 
         A provider agentStatus.status == "FAILED" is deliberately NOT raised
-        as an exception. The job still needs to be prepared so credentials can
-        be encrypted and the original provider failure can be forwarded.
+        as an exception. The job still needs to be prepared so the original
+        provider failure can be forwarded.
         """
 
         if not isinstance(previous_result, dict):
-            raise ValueError(
-                "Previous provider result must be a dictionary."
-            )
+            raise ValueError("Previous provider result must be a dictionary.")
 
         result: Any = previous_result
 
         # Unwrap a limited number of envelopes to avoid accidental infinite
         # loops if malformed/cyclic data is supplied.
         for _ in range(10):
+
             if not isinstance(result, dict):
                 raise ValueError("Invalid provider agent result.")
 
@@ -117,6 +90,7 @@ class JobCustomHandler(BaseHandler):
                 break
 
             nested_result = result.get("result")
+
             if isinstance(nested_result, dict):
                 result = nested_result
                 continue
@@ -125,6 +99,7 @@ class JobCustomHandler(BaseHandler):
             # it is clearly a single wrapper around another result dictionary.
             if len(result) == 1:
                 only_value = next(iter(result.values()))
+
                 if isinstance(only_value, dict):
                     result = only_value
                     continue
@@ -135,92 +110,16 @@ class JobCustomHandler(BaseHandler):
             raise ValueError("Invalid provider agent result.")
 
         provider = result.get("provider")
+
         if not isinstance(provider, str) or not provider.strip():
-            raise ValueError(
-                "Provider is missing from previous agent result."
-            )
+            raise ValueError("Provider is missing from previous agent result.")
 
         agent_status = result.get("agentStatus", {})
+
         if not isinstance(agent_status, dict):
-            raise ValueError(
-                "Provider agentStatus must be a dictionary."
-            )
+            raise ValueError("Provider agentStatus must be a dictionary.")
 
         return result
-
-    # ------------------------------------------------------------------
-    # KEY DERIVATION
-    # ------------------------------------------------------------------
-
-    @classmethod
-    def _derive_key(
-        cls,
-        master_password: str,
-        salt: bytes,
-    ) -> bytes:
-        """Derive a 256-bit AES key using PBKDF2-HMAC-SHA256."""
-
-        if not isinstance(master_password, str) or not master_password:
-            raise ValueError("Master password must be a non-empty string.")
-
-        if not isinstance(salt, bytes) or len(salt) != cls.SALT_LENGTH:
-            raise ValueError("Invalid encryption salt.")
-
-        kdf = PBKDF2HMAC(
-            algorithm=hashes.SHA256(),
-            length=cls.KEY_LENGTH,
-            salt=salt,
-            iterations=cls.ITERATIONS,
-        )
-        return kdf.derive(master_password.encode("utf-8"))
-
-    # ------------------------------------------------------------------
-    # CREDENTIAL ENCRYPTION
-    # ------------------------------------------------------------------
-
-    def _encrypt_credentials(
-        self,
-        credentials: dict[str, Any],
-        master_password: str,
-    ) -> tuple[str, str]:
-        """
-        Encrypt the complete provider credentials dictionary.
-
-        Returns:
-            encrypted_credentials: Base64(IV + ciphertext + GCM tag)
-            credential_key: Base64(salt)
-        """
-
-        if not isinstance(credentials, dict) or not credentials:
-            raise ValueError(
-                "Provider credentials are missing or invalid."
-            )
-
-        if not isinstance(master_password, str) or not master_password:
-            raise ValueError("Master key is not configured.")
-
-        salt = os.urandom(self.SALT_LENGTH)
-        key = self._derive_key(master_password, salt)
-        iv = os.urandom(self.IV_LENGTH)
-
-        credentials_json = json.dumps(
-            credentials,
-            ensure_ascii=False,
-            separators=(",", ":"),
-        ).encode("utf-8")
-
-        encrypted_bytes = AESGCM(key).encrypt(
-            iv,
-            credentials_json,
-            None,
-        )
-
-        encrypted_data = base64.b64encode(
-            iv + encrypted_bytes
-        ).decode("ascii")
-
-        credential_key = base64.b64encode(salt).decode("ascii")
-        return encrypted_data, credential_key
 
     # ------------------------------------------------------------------
     # RUN ID
@@ -236,30 +135,31 @@ class JobCustomHandler(BaseHandler):
     # ------------------------------------------------------------------
 
     def _build_file_metadata(
-        self,
-        files: list[dict[str, Any]],
-        credentials: dict[str, Any],
+            self,
+            files: list[dict[str, Any]],
+            provider_config: dict[str, Any],
     ) -> list[dict[str, Any]]:
         """
         Normalize common file metadata without provider-specific branching.
 
-        Provider handlers should supply filename/name and remotePath, fileId,
-        id, or webUrl. For cloud providers, remotePath may be the file ID.
+        Provider handlers should supply filename/name and remotePath,
+        fileId, id, or webUrl.
         """
 
         if not isinstance(files, list):
             raise ValueError("Provider files must be provided as a list.")
 
-        local_path = credentials.get("localPath")
+        local_path = provider_config.get("localPath")
+
         batch_metadata: list[dict[str, Any]] = []
 
         for file_item in files:
+
             if not isinstance(file_item, dict):
-                raise ValueError(
-                    "Each file metadata entry must be a dictionary."
-                )
+                raise ValueError("Each file metadata entry must be a dictionary.")
 
             filename = file_item.get("filename") or file_item.get("name")
+
             remote_path = (
                 file_item.get("remotePath")
                 or file_item.get("fileId")
@@ -268,9 +168,7 @@ class JobCustomHandler(BaseHandler):
             )
 
             if not filename:
-                raise ValueError(
-                    "File metadata is missing filename."
-                )
+                raise ValueError("File metadata is missing filename.")
 
             if not remote_path:
                 raise ValueError(
@@ -278,16 +176,20 @@ class JobCustomHandler(BaseHandler):
                     f"{filename}"
                 )
 
-            batch_metadata.append(
-                {
-                    "runId": self._generate_run_id(),
-                    "filename": filename,
-                    "localPath": file_item.get("localPath") or local_path,
-                    "remotePath": remote_path,
-                    "size": file_item.get("size"),
-                    "modifiedTime": file_item.get("modifiedTime"),
-                }
-            )
+            file_metadata = {
+                "runId": self._generate_run_id(),
+                "filename": filename,
+                "localPath": file_item.get("localPath") or local_path,
+                "remotePath": remote_path,
+                "size": file_item.get("size"),
+                "modifiedTime": file_item.get("modifiedTime"),
+            }
+
+            # Preserve md5 when supplied by the provider.
+            if "md5" in file_item:
+                file_metadata["md5"] = file_item["md5"]
+
+            batch_metadata.append(file_metadata)
 
         return batch_metadata
 
@@ -297,23 +199,19 @@ class JobCustomHandler(BaseHandler):
 
     @staticmethod
     def _build_cursor_data(
-        cursor: dict[str, Any] | None,
+            cursor: dict[str, Any] | None,
     ) -> dict[str, Any] | None:
         """
         Preserve cursorData exactly as supplied by the provider handler.
 
-        Do not rename lastCheckedAt to lastCheckedTime or convert timestamps:
-        provider handlers may rely on their original cursor schema (for
-        example, SFTP expects an ISO-8601 lastCheckedAt value).
+        Do not rename fields or convert timestamps.
         """
 
         if cursor is None:
             return None
 
         if not isinstance(cursor, dict):
-            raise ValueError(
-                "Provider cursorData must be a dictionary or None."
-            )
+            raise ValueError("Provider cursorData must be a dictionary or None.")
 
         return copy.deepcopy(cursor)
 
@@ -329,16 +227,12 @@ class JobCustomHandler(BaseHandler):
         agent_status = provider_result.get("agentStatus")
 
         if not isinstance(agent_status, dict):
-            raise ValueError(
-                "Provider agentStatus must be a dictionary."
-            )
+            raise ValueError("Provider agentStatus must be a dictionary.")
 
         status = agent_status.get("status")
 
         if not isinstance(status, str) or not status.strip():
-            raise ValueError(
-                "Provider agentStatus.status is required."
-            )
+            raise ValueError("Provider agentStatus.status is required.")
 
         final_status = copy.deepcopy(agent_status)
 
@@ -350,60 +244,99 @@ class JobCustomHandler(BaseHandler):
         return final_status
 
     # ------------------------------------------------------------------
+    # FAILURE DATA
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _build_failure_data(
+            provider_result: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Build jobParameters.data: the provider result without credentials."""
+
+        data: dict[str, Any] = {
+            "total_files_scanned": None,
+            "remaining_files": None,
+            "batch_count": 0,
+            "files": [],
+        }
+        data.update({
+            key: copy.deepcopy(value)
+            for key, value in provider_result.items()
+            if key not in ("credentials", "contextData")
+        })
+        return data
+
+    # ------------------------------------------------------------------
     # JOB PAYLOAD BUILDER
     # ------------------------------------------------------------------
 
     def _build_job_payload(
-        self,
-        input_data: dict[str, Any],
-        provider_result: dict[str, Any],
-        master_password: str,
+            self,
+            input_data: dict[str, Any],
+            provider_result: dict[str, Any],
     ) -> dict[str, Any]:
         """Build the same generic job payload for every provider."""
 
         provider = provider_result.get("provider")
-        if not isinstance(provider, str) or not provider.strip():
-            raise ValueError(
-                "Provider is missing from previous agent result."
-            )
 
-        credentials = provider_result.get("credentials")
-        if not isinstance(credentials, dict) or not credentials:
-            raise ValueError(
-                "Provider credentials are missing or invalid."
-            )
+        if not isinstance(provider, str) or not provider.strip():
+            raise ValueError("Provider is missing from previous agent result.")
+
+        # --------------------------------------------------------------
+        # AGENT STATUS
+        # --------------------------------------------------------------
 
         agent_status = self._build_agent_status(provider_result)
-        provider_status = str(
-            agent_status.get("status", "")
-        ).upper()
+
+        provider_status = str(agent_status.get("status", "")).upper()
 
         if provider_status not in ("SUCCESS", "FAILED"):
-            raise ValueError(
-                f"Unsupported provider status: {provider_status}"
-            )
+            raise ValueError(f"Unsupported provider status: {provider_status}")
 
         provider_failed = provider_status == "FAILED"
 
-        # Failed provider scans still create a job. There are no usable files
-        # in that case, but credentials and status must be forwarded.
+        # --------------------------------------------------------------
+        # ENCRYPTED CREDENTIALS
+        # --------------------------------------------------------------
+        # Credentials are already encrypted. Forward them unchanged.
+
+        encrypted_credentials = provider_result.get("credentials")
+        credential_context_data = provider_result.get("contextData")
+
+        if (
+                not isinstance(encrypted_credentials, str)
+                or not encrypted_credentials
+        ):
+            raise ValueError("Provider credentials are missing or invalid.")
+
+        if (
+                not isinstance(credential_context_data, str)
+                or not credential_context_data
+        ):
+            raise ValueError("Provider contextData is missing or invalid.")
+
+        # --------------------------------------------------------------
+        # FILES
+        # --------------------------------------------------------------
+
         if provider_failed:
             files: list[dict[str, Any]] = []
         else:
             files = provider_result.get("files")
-            if not isinstance(files, list):
-                raise ValueError(
-                    "Provider files must be provided as a list."
-                )
 
-        # The current provider handler result contains the latest cursor
-        # generated for this batch, so it must replace the cursor received
-        # from the orchestrator. Fall back to the orchestrator cursor only
-        # when the provider result does not contain a usable cursor.
+            if not isinstance(files, list):
+                raise ValueError("Provider files must be provided as a list.")
+
+        # --------------------------------------------------------------
+        # CURSOR DATA
+        # --------------------------------------------------------------
+
         query_job_info = input_data.get("jobInfo") or {}
+
         if not isinstance(query_job_info, dict):
             raise ValueError("jobInfo must be a dictionary.")
 
+        # Prefer the latest provider cursor.
         cursor = provider_result.get("cursorData")
 
         # Normalize string representations of null.
@@ -423,25 +356,28 @@ class JobCustomHandler(BaseHandler):
             cursor = None
 
         if cursor is not None and not isinstance(cursor, dict):
-            raise ValueError(
-                "cursorData must be a dictionary or None."
-            )
+            raise ValueError("cursorData must be a dictionary or None.")
 
-        # Encrypt credentials even when the provider scan failed.
-        encrypted_credentials, credential_key = self._encrypt_credentials(
-            credentials,
-            master_password,
-        )
-
-        file_metadata = self._build_file_metadata(
-            files,
-            credentials,
-        )
         cursor_data = self._build_cursor_data(cursor)
 
-        job_parameters = {
-            "query": copy.deepcopy(input_data),
-        }
+        # --------------------------------------------------------------
+        # PROVIDER CONFIGURATION
+        # --------------------------------------------------------------
+
+        provider_config = provider_result.get("providerConfig") or {}
+
+        if not isinstance(provider_config, dict):
+            raise ValueError("Provider providerConfig must be a dictionary.")
+
+        # --------------------------------------------------------------
+        # FILE METADATA
+        # --------------------------------------------------------------
+
+        file_metadata = self._build_file_metadata(files, provider_config)
+
+        # --------------------------------------------------------------
+        # JOB PAYLOAD
+        # --------------------------------------------------------------
 
         job_payload = {
             "accountId": input_data.get("accountId"),
@@ -453,7 +389,7 @@ class JobCustomHandler(BaseHandler):
             "provider": provider,
             "controlUrl": input_data.get("controlUrl"),
             "apiToken": input_data.get("apiToken"),
-            "contextData": credential_key,
+            "contextData": credential_context_data,
             "jobInfo": {
                 "fileMetadata": file_metadata,
                 "credentials": encrypted_credentials,
@@ -462,11 +398,19 @@ class JobCustomHandler(BaseHandler):
             "agentStatus": agent_status,
         }
 
-        if provider_failed:
-            job_payload["jobParameters"] = job_parameters
+        # --------------------------------------------------------------
+        # FAILURE HANDLING
+        # --------------------------------------------------------------
 
-            if "scanMetaData" in provider_result:
-                scan_metadata = provider_result["scanMetaData"]
+        if provider_failed:
+
+            job_payload["jobParameters"] = {
+                "query": copy.deepcopy(input_data),
+            }
+
+            scan_metadata = provider_result.get("scanMetaData")
+
+            if scan_metadata is not None:
 
                 if not isinstance(scan_metadata, dict):
                     raise ValueError(
@@ -483,9 +427,9 @@ class JobCustomHandler(BaseHandler):
 
     @tool
     async def create_job(
-        self,
-        query: Any,
-        data: Any,
+            self,
+            query: Any,
+            data: Any,
     ) -> dict[str, Any]:
         """
         Prepare a generic job request.
@@ -499,13 +443,8 @@ class JobCustomHandler(BaseHandler):
         """
 
         try:
-            logger.info("Starting generic JobCustomHandler execution.")
 
-            if not self.master_key:
-                raise ValueError(
-                    "Master key is not configured. "
-                    "Provide master_key or set MASTER_KEY environment variable."
-                )
+            logger.info("Starting generic JobCustomHandler execution.")
 
             if not isinstance(query, dict):
                 raise ValueError(
@@ -518,6 +457,7 @@ class JobCustomHandler(BaseHandler):
                 )
 
             input_data = query
+
             provider_result = self._extract_provider_result(data)
 
             required_fields = [
@@ -543,15 +483,44 @@ class JobCustomHandler(BaseHandler):
                     + ", ".join(missing_fields)
                 )
 
+            # Non-403 failures: common job fields plus the provider result,
+            # without jobInfo. Control Tower raises the error for these.
+            agent_status = self._build_agent_status(provider_result)
+
+            if (
+                    str(agent_status["status"]).upper() == "FAILED"
+                    and agent_status["statusCode"] != 403
+            ):
+                logger.info(
+                    "Forwarding provider failure. Provider: %s, Job ID: %s, "
+                    "Status: %s",
+                    provider_result["provider"],
+                    input_data.get("jobId"),
+                    agent_status["statusCode"],
+                )
+                return {
+                    "accountId": input_data.get("accountId"),
+                    "userId": input_data.get("userId"),
+                    "locationId": input_data.get("locationId"),
+                    "clientId": input_data.get("clientId"),
+                    "jobId": input_data.get("jobId"),
+                    "jobState": input_data.get("jobState"),
+                    "provider": provider_result["provider"],
+                    "controlUrl": input_data.get("controlUrl"),
+                    "apiToken": input_data.get("apiToken"),
+                    "agentStatus": agent_status,
+                    "cursorData": copy.deepcopy(provider_result.get("cursorData")),
+                }
+
             job_payload = await self.sync_to_async(
                 lambda: self._build_job_payload(
                     input_data,
                     provider_result,
-                    self.master_key,
                 )
             )
 
             cursor_data = job_payload["jobInfo"]["cursorData"]
+
             has_more = (
                 cursor_data.get("hasMore")
                 if isinstance(cursor_data, dict)
@@ -571,6 +540,7 @@ class JobCustomHandler(BaseHandler):
             return job_payload
 
         except Exception as exc:
+
             # Do not log input query/data: they may contain credentials.
             logger.error(
                 "Failed to prepare generic job request: %s",
