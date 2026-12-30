@@ -1,3 +1,4 @@
+import json
 from unittest.mock import AsyncMock, patch
 
 from superagentx_handlers.healthcare import X12Handler
@@ -72,6 +73,15 @@ async def test_submit_claim_sends_an_837p_and_reads_the_999():
     assert se == f"SE*{st_to_se}*0001"
     assert out["submitted"] is True and out["accepted"] is True and out["acknowledgement"] == "A"
     assert (await handler().submit_claim({"claimId": "X"}))["error"]["status"] == 400
+    # the workflow IDE passes JSON fields as text
+    h = handler()
+    h = X12Handler(clearinghouse_url=h.clearinghouse_url, api_key="k", sender_id=h.sender_id, receiver_id=h.receiver_id,
+                   provider_npi=h.provider_npi, provider_name=h.provider_name, provider_tax_id=h.provider_tax_id,
+                   provider_address=json.dumps(h.provider_address))
+    with patch(MOD, AsyncMock(return_value=(reply, None))) as call:
+        assert (await h.submit_claim(json.dumps(claim)))["accepted"] is True
+    assert "N3*1 MAIN ST~" in sent(call).upper()
+    assert (await h.submit_claim("{oops"))["error"]["status"] == 400
 
 
 async def test_parse_remit_reads_payments_adjustments_and_denials():

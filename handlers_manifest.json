@@ -3309,6 +3309,202 @@
     ]
   },
   {
+    "module": "superagentx_handlers.healthcare.dicomweb",
+    "className": "DICOMwebHandler",
+    "srcPath": "superagentx_handlers.healthcare",
+    "constructorArgs": [
+      "base_url",
+      "access_token",
+      "username",
+      "password"
+    ],
+    "tools": [
+      {
+        "name": "find_studies",
+        "params": [
+          "patient_id",
+          "modality",
+          "since",
+          "limit"
+        ]
+      },
+      {
+        "name": "study_metadata",
+        "params": [
+          "study_instance_uid"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.healthcare.fhir",
+    "className": "FHIRHandler",
+    "srcPath": "superagentx_handlers.healthcare",
+    "constructorArgs": [
+      "base_url",
+      "access_token",
+      "token_url",
+      "client_id",
+      "client_secret",
+      "private_key",
+      "key_id",
+      "scope"
+    ],
+    "tools": [
+      {
+        "name": "create_document_reference",
+        "params": [
+          "patient_id",
+          "document_type",
+          "text",
+          "encounter_id",
+          "title"
+        ]
+      },
+      {
+        "name": "create_task",
+        "params": [
+          "description",
+          "patient_id",
+          "owner_role",
+          "due",
+          "priority"
+        ]
+      },
+      {
+        "name": "read",
+        "params": [
+          "resource_type",
+          "resource_id"
+        ]
+      },
+      {
+        "name": "search",
+        "params": [
+          "resource_type",
+          "params",
+          "count"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.healthcare.hl7v2",
+    "className": "HL7v2Handler",
+    "srcPath": "superagentx_handlers.healthcare",
+    "constructorArgs": [
+      "destinations",
+      "sending_application",
+      "sending_facility",
+      "version",
+      "timeout"
+    ],
+    "tools": [
+      {
+        "name": "build_message",
+        "params": [
+          "message_type",
+          "segments",
+          "destination",
+          "processing_id"
+        ]
+      },
+      {
+        "name": "parse",
+        "params": [
+          "message",
+          "redact"
+        ]
+      },
+      {
+        "name": "send",
+        "params": [
+          "message",
+          "destination"
+        ]
+      },
+      {
+        "name": "validate",
+        "params": [
+          "message",
+          "profile"
+        ]
+      }
+    ]
+  },
+  {
+    "module": "superagentx_handlers.healthcare.x12",
+    "className": "X12Handler",
+    "srcPath": "superagentx_handlers.healthcare",
+    "constructorArgs": [
+      "clearinghouse_url",
+      "api_key",
+      "sender_id",
+      "receiver_id",
+      "provider_npi",
+      "provider_name",
+      "provider_tax_id",
+      "provider_address",
+      "usage"
+    ],
+    "tools": [
+      {
+        "name": "claim_status",
+        "params": [
+          "payer_id",
+          "payer_name",
+          "member_id",
+          "member_last_name",
+          "member_first_name",
+          "claim_id",
+          "service_from",
+          "service_to",
+          "total_charge"
+        ]
+      },
+      {
+        "name": "eligibility",
+        "params": [
+          "member_id",
+          "payer_id",
+          "payer_name",
+          "member_last_name",
+          "member_first_name",
+          "member_birth_date",
+          "service_date",
+          "service_type"
+        ]
+      },
+      {
+        "name": "parse_remit",
+        "params": [
+          "remittance"
+        ]
+      },
+      {
+        "name": "prior_auth_request",
+        "params": [
+          "payer_id",
+          "payer_name",
+          "member_id",
+          "member_last_name",
+          "member_first_name",
+          "member_birth_date",
+          "service_type",
+          "diagnosis_codes",
+          "procedure_codes",
+          "service_date"
+        ]
+      },
+      {
+        "name": "submit_claim",
+        "params": [
+          "claim"
+        ]
+      }
+    ]
+  },
+  {
     "module": "superagentx_handlers.image_generator",
     "className": "ClipDropClient",
     "srcPath": "superagentx_handlers.image_generator",

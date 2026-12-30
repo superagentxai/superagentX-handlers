@@ -1,5 +1,6 @@
 """Shared helpers for the healthcare handlers: endpoint checks, HTTP calls and PHI masking."""
 import ipaddress
+import json as _json
 import logging
 from typing import Any
 from urllib.parse import urlparse
@@ -53,7 +54,6 @@ async def http_json(method: str, url: str, *, headers: dict, service: str, param
                                        allow_redirects=False) as response:
                 text = await response.text()
                 try:
-                    import json as _json
                     body = _json.loads(text) if text else {}
                 except ValueError:
                     body = text
@@ -78,6 +78,26 @@ def _message(body: Any) -> str | None:
     if isinstance(body, str):
         return body[:200] or None
     return None
+
+
+def from_json(value: Any, name: str) -> Any:
+    """The workflow IDE stores JSON fields as text: parses it, "" is unset. Other values are returned as they are."""
+    if not isinstance(value, str):
+        return value
+    if not value.strip():
+        return None
+    try:
+        return _json.loads(value)
+    except ValueError:
+        raise ValueError(f"{name} is not valid JSON.") from None  # never repeats the value
+
+
+def json_object(value: Any, name: str) -> dict | None:
+    """A dict setting, given as a dict or as JSON text."""
+    value = from_json(value, name)
+    if value is not None and not isinstance(value, dict):
+        raise ValueError(f"{name} must be a JSON object.")
+    return value
 
 
 def mask(value: Any, keep: int = 4) -> str | None:

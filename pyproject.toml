@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "superagentx-handlers"
-version = "0.1.7.5b3"
+version = "0.1.7.5b7"
 description = ""
 authors = [
     "SuperAgentX AI <support@superagentx.ai>",
@@ -10,6 +10,7 @@ maintainers = [
 ]
 license = "MIT"
 readme = "README.md"
+include = [{ path = "superagentx_handlers/knowledge/vector_store_catalog.json", format = ["sdist", "wheel"] }]
 homepage = "https://www.superagentx.ai/"
 repository = "https://github.com/superagentxai/superagentx"
 documentation = "https://docs.superagentx.ai/"
@@ -66,6 +67,34 @@ asyncssh = ">=2.14,<3"
 paddlepaddle = "3.3.1"
 paddleocr = "3.3.2"
 asgiref = "^3.8.1"
+
+# Knowledge (RAG) vector stores: optional, one extra per store (names from vector_store_catalog.json).
+chromadb = { version = ">=1.0", optional = true }
+qdrant-client = { version = ">=1.16", optional = true }
+psycopg = { version = ">=3.1", extras = ["binary"], optional = true }
+pgvector = { version = ">=0.3", optional = true }
+opensearch-py = { version = ">=2.4", optional = true }
+elasticsearch = { version = ">=8.12", optional = true }
+weaviate-client = { version = ">=4.16", optional = true }
+pymilvus = { version = ">=2.5.3", optional = true }
+redis = { version = ">=5.0", optional = true }
+pinecone = { version = ">=6.0", optional = true }
+lancedb = { version = ">=0.21", optional = true }
+python-docx = { version = ">=1.1", optional = true }
+
+[tool.poetry.extras]
+chroma = ["chromadb"]
+qdrant = ["qdrant-client"]
+pgvector = ["psycopg", "pgvector"]
+opensearch = ["opensearch-py"]
+elasticsearch = ["elasticsearch"]
+weaviate = ["weaviate-client"]
+milvus = ["pymilvus"]
+redis = ["redis"]
+pinecone = ["pinecone"]
+lancedb = ["lancedb"]
+# pypdf is already a core dependency (listing it here would make Poetry drop it from the core requirements).
+knowledge-ingest = ["python-docx"]
 
 [tool.poetry.group.test.dependencies]
 pytest = "^8.3.3"

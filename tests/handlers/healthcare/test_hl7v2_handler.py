@@ -1,4 +1,7 @@
 import asyncio
+from unittest.mock import patch
+
+import pytest
 
 from superagentx_handlers.healthcare import HL7v2Handler
 
@@ -64,3 +67,18 @@ async def test_send_delivers_over_mllp_and_reads_the_ack():
     assert received[0].startswith(b"\x0bMSH|") and b"PID|1||MRN0012345" in received[0]
     assert (await h.send(ADT, destination="elsewhere"))["error"]["status"] == 400
     assert (await h.send("MSH|^~\\&|A|B|C|D|2026||ORU^R01|1|P|2.5.1", destination="lab"))["error"]["status"] == 400
+
+
+async def test_ide_json_text_settings_and_inputs():
+    text = '{"lab": {"host": "x", "port": 1, "receiving_application": "LIS"}}'
+    h = HL7v2Handler(destinations=text, timeout=0)
+    assert h.timeout == 15
+    out = await h.build_message("ADT^A08", '[{"segment": "PV1", "fields": {"2": "I"}}]', destination="lab")
+    assert "|LIS|" in out["message"] and "PV1||I" in out["message"]
+    assert (await h.build_message("ADT^A08", "[oops"))["error"]["status"] == 400
+    with patch.dict("os.environ", {"HL7_MLLP_HOST": "engine.local"}):
+        assert HL7v2Handler(destinations="").destinations["default"]["host"] == "engine.local"
+    for bad in ("{secret", "[1]", '{"lab": "x"}'):
+        with pytest.raises(ValueError) as ex:
+            HL7v2Handler(destinations=bad)
+        assert "secret" not in str(ex.value)

@@ -8,7 +8,7 @@ from typing import Any
 from superagentx.handler.base import BaseHandler
 from superagentx.handler.decorators import tool
 
-from ._common import check_base_url, error, http_json, mask
+from ._common import check_base_url, error, from_json, http_json, json_object, mask
 
 logger = logging.getLogger(__name__)
 
@@ -106,7 +106,7 @@ class X12Handler(BaseHandler):
             provider_npi: str | None = None,
             provider_name: str | None = None,
             provider_tax_id: str | None = None,
-            provider_address: dict | None = None,
+            provider_address: dict | str | None = None,
             usage: str = "P",
             **kwargs
     ):
@@ -117,7 +117,7 @@ class X12Handler(BaseHandler):
             sender_id / receiver_id: ISA06 / ISA08 interchange ids. Env X12_SENDER_ID / X12_RECEIVER_ID.
             provider_npi / provider_name / provider_tax_id: the billing or requesting provider. Env X12_PROVIDER_NPI,
                 X12_PROVIDER_NAME, X12_PROVIDER_TAX_ID.
-            provider_address: {"line": ..., "city": ..., "state": "NY", "zip": "10001"} for 837P.
+            provider_address: {"line": ..., "city": ..., "state": "NY", "zip": "10001"} for 837P, or the same as JSON text.
             usage: ISA15, "P" production or "T" test. Default "P".
         """
         super().__init__(**kwargs)
@@ -128,7 +128,7 @@ class X12Handler(BaseHandler):
         self.provider_npi = provider_npi or os.getenv("X12_PROVIDER_NPI") or ""
         self.provider_name = provider_name or os.getenv("X12_PROVIDER_NAME") or ""
         self.provider_tax_id = provider_tax_id or os.getenv("X12_PROVIDER_TAX_ID") or ""
-        self.provider_address = provider_address or {}
+        self.provider_address = json_object(provider_address, "provider_address") or {}
         self.usage = "T" if usage == "T" else "P"
 
     def __repr__(self) -> str:
@@ -343,6 +343,7 @@ class X12Handler(BaseHandler):
             "errors": [...]} or {"error": {...}}.
         """
         try:
+            claim = from_json(claim, "claim")
             c = claim if isinstance(claim, dict) else {}
             name, npi = self._provider()
             tax = _v(self.provider_tax_id, "provider_tax_id", pattern=re.compile(r"^\d{9}$"))

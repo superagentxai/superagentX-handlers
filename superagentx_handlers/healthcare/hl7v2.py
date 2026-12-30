@@ -10,7 +10,7 @@ from typing import Any
 from superagentx.handler.base import BaseHandler
 from superagentx.handler.decorators import tool
 
-from ._common import error, mask
+from ._common import error, from_json, json_object, mask
 
 logger = logging.getLogger(__name__)
 
@@ -190,7 +190,7 @@ class HL7v2Handler(BaseHandler):
     def __init__(
             self,
             *,
-            destinations: dict[str, dict] | None = None,
+            destinations: dict[str, dict] | str | None = None,
             sending_application: str | None = None,
             sending_facility: str | None = None,
             version: str | None = None,
@@ -200,7 +200,7 @@ class HL7v2Handler(BaseHandler):
         """
         Args:
             destinations: {"lab": {"host": "engine.local", "port": 6661, "tls": True, "receiving_application": "LIS",
-                "receiving_facility": "MAIN"}}. When omitted, env HL7_MLLP_HOST / HL7_MLLP_PORT / HL7_MLLP_TLS define
+                "receiving_facility": "MAIN"}}, or the same as JSON text. When omitted, env HL7_MLLP_HOST / HL7_MLLP_PORT / HL7_MLLP_TLS define
                 one destination named "default".
             sending_application: MSH-3 for built messages. Env HL7_SENDING_APPLICATION, default "SUPERAGENTX".
             sending_facility: MSH-4. Env HL7_SENDING_FACILITY.
@@ -208,14 +208,17 @@ class HL7v2Handler(BaseHandler):
             timeout: seconds to wait for the connection and the ACK.
         """
         super().__init__(**kwargs)
+        destinations = json_object(destinations, "destinations")
         if destinations is None and os.getenv("HL7_MLLP_HOST"):
             destinations = {"default": {"host": os.getenv("HL7_MLLP_HOST"), "port": int(os.getenv("HL7_MLLP_PORT", "2575")),
                                         "tls": os.getenv("HL7_MLLP_TLS", "true").lower() == "true"}}
         self.destinations = destinations or {}
+        if not all(isinstance(d, dict) for d in self.destinations.values()):
+            raise ValueError("Each entry in destinations must be a JSON object.")
         self.sending_application = sending_application or os.getenv("HL7_SENDING_APPLICATION") or "SUPERAGENTX"
         self.sending_facility = sending_facility or os.getenv("HL7_SENDING_FACILITY") or ""
         self.version = version or DEFAULT_VERSION
-        self.timeout = timeout
+        self.timeout = float(timeout or 15)  # a cleared number field arrives as 0
 
     def __repr__(self) -> str:
         return f"HL7v2Handler(destinations={sorted(self.destinations)!r})"
@@ -278,6 +281,10 @@ class HL7v2Handler(BaseHandler):
         dest = self.destinations.get(destination or "", {}) if destination else {}
         if destination and not dest:
             return error(400, f"Unknown destination {destination!r}.")
+        try:
+            segments = from_json(segments, "segments")
+        except ValueError as ex:
+            return error(400, str(ex))
         if not isinstance(segments, list) or not segments:
             return error(400, "segments must be a non-empty list.")
         control_id = uuid.uuid4().hex[:20].upper()
